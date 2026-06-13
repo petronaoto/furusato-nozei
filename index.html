@@ -878,15 +878,35 @@
         el.innerHTML = '';
     }
 
-    function fileToBase64(file) {
+    // 画像を長辺 maxEdge px 以内・JPEG に縮小して base64 化（PDF はそのまま送る）
+    function fileToBase64(file, maxEdge = 1600, quality = 0.72) {
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
-            reader.onload = () => {
-                const res = reader.result;
-                const comma = res.indexOf(',');
-                resolve({ base64: res.slice(comma + 1), mime: file.type || 'image/jpeg' });
-            };
             reader.onerror = reject;
+            // PDF は縮小不可のためそのまま
+            if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '')) {
+                reader.onload = () => {
+                    const res = reader.result;
+                    resolve({ base64: res.slice(res.indexOf(',') + 1), mime: 'application/pdf' });
+                };
+                reader.readAsDataURL(file);
+                return;
+            }
+            reader.onload = () => {
+                const img = new Image();
+                img.onerror = reject;
+                img.onload = () => {
+                    let w = img.width, h = img.height;
+                    const scale = Math.min(1, maxEdge / Math.max(w, h));
+                    w = Math.round(w * scale); h = Math.round(h * scale);
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w; canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                    resolve({ base64: dataUrl.slice(dataUrl.indexOf(',') + 1), mime: 'image/jpeg' });
+                };
+                img.src = reader.result;
+            };
             reader.readAsDataURL(file);
         });
     }
@@ -904,6 +924,10 @@
 
         try {
             const { base64, mime } = await fileToBase64(file);
+            // Vercel の本文上限(約4.5MB)対策：大きすぎる場合は送信前に弾く
+            if (base64.length > 4000000) {
+                throw new Error('ファイルが大きすぎます。解像度を下げた写真で撮り直すか、PDFは1ページの画像にしてお試しください。');
+            }
             const resp = await fetch('/api/ocr', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
