@@ -14,7 +14,7 @@
             --border-color: #e2e8f0;
             --text-dark: #2d3748;
             --text-muted: #64748b;
-            --white: rgba(255, 255, 255, 0.96);
+            --white: rgba(255, 255, 255, 0.78); /* 中央パネルを半透明にし、背景画像をうっすら透かす */
             --surface: #ffffff;
             --surface-2: #f8fafc;
             --ok: #2f855a;
@@ -36,7 +36,7 @@
             color: var(--text-dark);
             min-height: 100%;
             -webkit-font-smoothing: antialiased;
-            background: #eef2f7;
+            background: #ffffff; /* 背景画像(.bg-container)を白地で受け、灰色がかぶらないようにする */
         }
 
         /* 背景画像のスタイル（背景画像は据え置き） */
@@ -51,7 +51,7 @@
             background-position: center;
             z-index: -1;
             background-color: #ffffff;
-            opacity: 0.5;
+            opacity: 0.85; /* 画面左右など、コンテナ外の領域でも背景画像がはっきり見えるようにする */
         }
 
         .container {
@@ -148,7 +148,7 @@
         @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
 
         .card {
-            background: var(--surface); border: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.72); border: 1px solid var(--border-color);
             border-radius: var(--radius); padding: 18px 18px 6px; margin-bottom: 18px;
             box-shadow: var(--shadow-sm);
         }
@@ -195,7 +195,7 @@
 
         /* ===== Results panel ===== */
         .results-panel {
-            background: linear-gradient(180deg, #ffffff, #f1f5f9);
+            background: linear-gradient(180deg, rgba(255,255,255,0.80), rgba(241,245,249,0.80));
             padding: 22px; border-radius: var(--radius); border: 1px solid #cbd5e1;
             box-shadow: var(--shadow-md); position: sticky; top: 76px;
         }
@@ -214,7 +214,7 @@
         .result-row.main { display: none; }
 
         .verify-card {
-            margin-top: 20px; background: var(--surface); border: 1px dashed #94a3b8;
+            margin-top: 20px; background: rgba(255, 255, 255, 0.72); border: 1px dashed #94a3b8;
             border-radius: var(--radius); padding: 16px;
         }
         .verify-card h4 { margin: 0 0 6px; color: var(--primary-color); display:flex; align-items:center; gap:8px; }
@@ -543,7 +543,7 @@
 
         <div class="wf-box">
             <div class="wf-label">STEP 8: 画像認識（AI）による自動入力・照合</div>
-            <p>源泉徴収票・住民税通知書の読み取りは、Googleのオープンモデル（Gemma）による画像認識を用いた<strong>補助機能</strong>です。読み取り結果は必ず原本とご確認ください。仕組みと個人情報の取り扱いは「プライバシーポリシー」をご覧ください。</p>
+            <p>源泉徴収票・住民税通知書の読み取りは、Google の生成AI（Gemini API：<code>gemini-2.5-flash-lite</code>）による画像認識を用いた<strong>補助機能</strong>です。読み取り結果は必ず原本とご確認ください。仕組みと個人情報の取り扱いは「プライバシーポリシー」をご覧ください。</p>
         </div>
 
         <h3>参照元</h3>
@@ -584,7 +584,7 @@
         <p>「シミュレーション」機能で入力される数値（年収、控除額等）は、<strong>すべて利用者のブラウザ上で処理</strong>され、外部サーバーに送信または保存されることはありません。この点は本サイトの基本設計です。</p>
 
         <h3>2. AI画像認識機能における画像の取り扱い（重要）</h3>
-        <p>「源泉徴収票から自動入力」および「住民税通知書で照合」機能を利用する場合に限り、<strong>撮影・アップロードされた画像は、文字認識（OCR）処理のためにサーバーを経由し、Googleが提供するオープンモデル（Gemma）による画像解析に送信されます。</strong></p>
+        <p>「源泉徴収票から自動入力」および「住民税通知書で照合」機能を利用する場合に限り、<strong>撮影・アップロードされた画像は、文字認識（OCR）処理のためにサーバーを経由し、Google の生成AIサービス（Gemini API：モデル <code>gemini-2.5-flash-lite</code>）による画像解析に送信されます。</strong></p>
         <ul>
             <li>画像は解析処理にのみ使用し、本サイトのサーバーに保存しません。</li>
             <li>送信されるのは画像と読み取りに必要な情報のみで、氏名等をURL・クエリ文字列に含めません。</li>

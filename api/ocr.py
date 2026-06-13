@@ -5,13 +5,16 @@ Vercel サーバーレス Python 関数。
 設計方針（CLAUDE.md 準拠）:
 - 重い視覚モデルは Vercel 内で動かさない（GPU 非対応・250MB 制限）。
 - 本関数は薄いプロキシとして、受け取った画像を Google がホストする
-  オープンモデル Gemma の視覚エンドポイントへ転送し、抽出結果(JSON)を返す。
+  視覚モデル（Generative Language API 経由）へ転送し、抽出結果(JSON)を返す。
+- 採用モデル: Naoto の承認のもと gemini-2.5-flash-lite（オープンソースではない。
+  原則はオープンソースだが承認により例外採用。詳細は CLAUDE.md を参照）。
 - 画像はクエリ文字列に載せず、リクエストボディ(JSON)で受け取る。
 - 画像はサーバーに保存しない（メモリ上で処理して破棄）。
 
 必要な環境変数（Vercel に登録）:
 - GEMMA_API_KEY : Google AI Studio / Generative Language API のキー
-- GEMMA_MODEL   : 使用モデル（省略時 'gemma-3-27b-it'）
+                  （歴史的経緯で名称は GEMMA_ だが、Gemini モデルのキーを格納）
+- GEMMA_MODEL   : 使用モデル（省略時 'gemini-2.5-flash-lite'）
 """
 
 from http.server import BaseHTTPRequestHandler
@@ -54,7 +57,7 @@ GENERATIVE_LANGUAGE_URL = (
 
 def call_gemma(image_b64, mime, prompt):
     api_key = os.environ.get("GEMMA_API_KEY")
-    model = os.environ.get("GEMMA_MODEL", "gemma-3-27b-it")
+    model = os.environ.get("GEMMA_MODEL", "gemini-2.5-flash-lite")
     if not api_key:
         raise RuntimeError("NOT_CONFIGURED")
 
