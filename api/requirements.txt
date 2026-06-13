@@ -1,0 +1,2 @@
+# api/ocr.py は Python 標準ライブラリ(urllib, json, re)のみで動作します。
+# 追加の第三者パッケージは不要です（Vercel 関数サイズを最小化するため）。
