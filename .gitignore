@@ -10,6 +10,10 @@
 __pycache__/
 *.pyc
 
+# Claude Code（作業用 worktree はリポジトリの複製を含むため必ず除外する）
+.claude/worktrees/
+.claude/settings.local.json
+
 # OS / エディタ
 .DS_Store
 Thumbs.db
