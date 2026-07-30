@@ -1,0 +1,15 @@
+# 環境変数（API キーを含む。絶対にコミットしない）
+.env
+.env.*
+!.env.example
+
+# Vercel CLI（vercel env pull が .env.local を生成する）
+.vercel/
+
+# Python
+__pycache__/
+*.pyc
+
+# OS / エディタ
+.DS_Store
+Thumbs.db
