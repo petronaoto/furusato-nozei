@@ -11,18 +11,52 @@ Vercel サーバーレス Python 関数。
 - 画像はクエリ文字列に載せず、リクエストボディ(JSON)で受け取る。
 - 画像はサーバーに保存しない（メモリ上で処理して破棄）。
 
+セキュリティ方針:
+- API キーは URL クエリではなく x-goog-api-key ヘッダで送る
+  （URL はログ・例外トレースに残るため、キーを載せない）。
+- 本エンドポイントは「無料の公開 Gemini プロキシ」になってはならない。
+  自サイト以外のオリジンからの呼び出しは拒否する（CORS を * にしない）。
+- 本文サイズ・MIME・呼び出し頻度をサーバー側でも検証する
+  （クライアント側のガードは迂回可能なため）。
+- 例外の詳細（str(e)）はクライアントに返さず、サーバーログにのみ出す。
+
 必要な環境変数（Vercel に登録）:
-- GEMMA_API_KEY : Google AI Studio / Generative Language API のキー
-                  （歴史的経緯で名称は GEMMA_ だが、Gemini モデルのキーを格納）
-- GEMMA_MODEL   : 使用モデル（省略時 'gemini-2.5-flash-lite'）
+- GEMMA_API_KEY   : Google AI Studio / Generative Language API のキー
+                    （歴史的経緯で名称は GEMMA_ だが、Gemini モデルのキーを格納）
+- GEMMA_MODEL     : 使用モデル（省略時 'gemini-2.5-flash-lite'）
+- ALLOWED_ORIGINS : 追加で許可するオリジンをカンマ区切りで指定（任意）。
+                    同一オリジン（Origin のホストが Host と一致）と localhost は
+                    既定で許可されるため、通常は未設定でよい。
+- OCR_RATE_LIMIT  : 1 分あたりの同一 IP からの許容リクエスト数（省略時 10）。
 """
 
 from http.server import BaseHTTPRequestHandler
 import json
 import os
 import re
+import sys
+import time
 import urllib.request
 import urllib.error
+
+# 本文サイズの上限（Vercel の約 4.5MB 制限より少し手前で自前に弾く）
+MAX_BODY_BYTES = 6_000_000
+MAX_BASE64_CHARS = 4_000_000
+
+ALLOWED_MIME = {
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/heic",
+    "image/heif",
+    "application/pdf",
+}
+
+LOCALHOST_ORIGIN_RE = re.compile(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$")
+
+# 簡易レート制限（同一インスタンス内のメモリのみ。サーバーレスでは完全ではないが、
+# 素朴な連打・スクリプトによる濫用の敷居を上げる。恒久対策は Vercel Firewall 側で行う）
+_RATE_BUCKET = {}
 
 GENSEN_PROMPT = (
     "あなたは日本の『給与所得の源泉徴収票』を読み取るアシスタントです。"
@@ -50,8 +84,9 @@ JUMINZEI_PROMPT = (
     "JSON 以外の文章・説明・コードブロック記法は一切出力しないこと。"
 )
 
+# キーは URL に載せない（?key=... は履歴・ログ・例外メッセージに残るため）。
 GENERATIVE_LANGUAGE_URL = (
-    "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+    "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 )
 
 
@@ -61,7 +96,7 @@ def call_gemma(image_b64, mime, prompt):
     if not api_key:
         raise RuntimeError("NOT_CONFIGURED")
 
-    url = GENERATIVE_LANGUAGE_URL.format(model=model, key=api_key)
+    url = GENERATIVE_LANGUAGE_URL.format(model=model)
     body = {
         "contents": [
             {
@@ -76,7 +111,10 @@ def call_gemma(image_b64, mime, prompt):
     req = urllib.request.Request(
         url,
         data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+        },
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=60) as resp:
@@ -101,49 +139,143 @@ def parse_json_object(text):
     return {}
 
 
+def rate_limited(client_ip):
+    """同一 IP からの過剰な呼び出しを best-effort で抑制する。"""
+    try:
+        limit = int(os.environ.get("OCR_RATE_LIMIT", "10"))
+    except ValueError:
+        limit = 10
+    if limit <= 0:
+        return False
+
+    now = time.time()
+    hits = [t for t in _RATE_BUCKET.get(client_ip, []) if now - t < 60]
+    if len(hits) >= limit:
+        _RATE_BUCKET[client_ip] = hits
+        return True
+    hits.append(now)
+    _RATE_BUCKET[client_ip] = hits
+
+    # メモリ肥大の防止（古いエントリを掃除）
+    if len(_RATE_BUCKET) > 500:
+        for ip in [k for k, v in _RATE_BUCKET.items() if not v or now - v[-1] > 60]:
+            _RATE_BUCKET.pop(ip, None)
+    return False
+
+
 class handler(BaseHTTPRequestHandler):
-    def _send(self, code, obj):
+    def _allowed_origin(self):
+        """許可されたオリジンならその値を、許可されないなら None を返す。"""
+        origin = (self.headers.get("Origin") or "").strip()
+        if not origin:
+            # ブラウザは POST 時に必ず Origin を送る。無い＝自サイト以外からの
+            # 直接呼び出し（curl 等）とみなして拒否する。
+            return None
+        allowed = [
+            o.strip()
+            for o in os.environ.get("ALLOWED_ORIGINS", "").split(",")
+            if o.strip()
+        ]
+        if origin in allowed:
+            return origin
+        # 同一オリジン（本番ドメイン・Vercel のプレビュー URL 双方に自動対応）
+        host = (self.headers.get("Host") or "").strip()
+        if host and origin.split("://", 1)[-1] == host:
+            return origin
+        # ローカル開発（vercel dev）
+        if LOCALHOST_ORIGIN_RE.match(origin):
+            return origin
+        return None
+
+    def _client_ip(self):
+        fwd = self.headers.get("x-forwarded-for") or ""
+        return fwd.split(",")[0].strip() or (self.client_address[0] if self.client_address else "unknown")
+
+    def _send(self, code, obj, origin=None):
         payload = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Vary", "Origin")
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
 
     def do_OPTIONS(self):
+        origin = self._allowed_origin()
+        if not origin:
+            return self._send(403, {"error": "許可されていないオリジンです。"})
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Origin", origin)
+        self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+        self.send_header("Access-Control-Max-Age", "600")
         self.end_headers()
 
     def do_POST(self):
+        origin = self._allowed_origin()
+        if not origin:
+            # 他サイトからの無断利用・スクリプトによる直接呼び出しを遮断
+            return self._send(403, {"error": "許可されていないオリジンからのリクエストです。"})
+
+        if rate_limited(self._client_ip()):
+            return self._send(
+                429, {"error": "リクエストが多すぎます。しばらく待ってからお試しください。"}, origin
+            )
+
         try:
-            length = int(self.headers.get("Content-Length", 0))
+            length = int(self.headers.get("Content-Length", 0) or 0)
+        except ValueError:
+            return self._send(400, {"error": "リクエストが不正です。"}, origin)
+        if length > MAX_BODY_BYTES:
+            return self._send(
+                413, {"error": "ファイルが大きすぎます。解像度を下げてお試しください。"}, origin
+            )
+
+        try:
             raw = self.rfile.read(length) if length else b"{}"
             payload = json.loads(raw.decode("utf-8"))
+            if not isinstance(payload, dict):
+                return self._send(400, {"error": "リクエストが不正です。"}, origin)
+
             typ = payload.get("type", "gensen")
             image_b64 = payload.get("image_base64", "")
             mime = payload.get("mime", "image/jpeg")
 
-            if not image_b64:
-                return self._send(400, {"error": "画像データがありません。"})
+            if not isinstance(image_b64, str) or not image_b64:
+                return self._send(400, {"error": "画像データがありません。"}, origin)
+            if len(image_b64) > MAX_BASE64_CHARS:
+                return self._send(
+                    413, {"error": "ファイルが大きすぎます。解像度を下げてお試しください。"}, origin
+                )
+            if mime not in ALLOWED_MIME:
+                return self._send(
+                    400, {"error": "対応していないファイル形式です。"}, origin
+                )
 
             prompt = JUMINZEI_PROMPT if typ == "juminzei" else GENSEN_PROMPT
             fields = call_gemma(image_b64, mime, prompt)
-            return self._send(200, {"type": typ, "fields": fields})
+            return self._send(200, {"type": typ, "fields": fields}, origin)
 
         except RuntimeError as e:
             if str(e) == "NOT_CONFIGURED":
                 return self._send(
                     503,
                     {"error": "OCR機能は現在未設定です（管理者によるAPIキー登録待ち）。"},
+                    origin,
                 )
-            return self._send(500, {"error": "内部エラー: " + str(e)})
+            print("ocr internal error:", repr(e), file=sys.stderr)
+            return self._send(500, {"error": "内部エラーが発生しました。"}, origin)
         except urllib.error.HTTPError as e:
-            return self._send(502, {"error": "AI解析サーバーでエラーが発生しました（{}）。".format(e.code)})
+            print("ocr upstream HTTPError:", e.code, file=sys.stderr)
+            return self._send(
+                502, {"error": "AI解析サーバーでエラーが発生しました（{}）。".format(e.code)}, origin
+            )
         except urllib.error.URLError:
-            return self._send(502, {"error": "AI解析サーバーに接続できませんでした。"})
+            return self._send(502, {"error": "AI解析サーバーに接続できませんでした。"}, origin)
         except Exception as e:
-            return self._send(500, {"error": "処理に失敗しました: " + str(e)})
+            # 例外の詳細はクライアントに返さない（内部情報の漏洩防止）
+            print("ocr unhandled error:", repr(e), file=sys.stderr)
+            return self._send(500, {"error": "処理に失敗しました。"}, origin)
