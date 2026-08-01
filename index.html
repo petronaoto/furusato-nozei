@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ふるさと納税シミュレーター v1.4</title>
+    <title>ふるさと納税シミュレーター v2.0-beta</title>
     <style>
         :root {
             --primary-color: #2c5282;
@@ -195,6 +195,23 @@
         }
 
         .note { font-size: 12px; color: var(--text-muted); margin: 4px 0 14px; line-height: 1.6; }
+
+        /* ===== 折りたたみ入力カテゴリ（v2.0）===== */
+        details.cat {
+            border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+            background: rgba(255,255,255,0.45); margin-bottom: 10px; overflow: hidden;
+        }
+        details.cat > summary {
+            cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px;
+            padding: 11px 13px; font-size: 13.5px; font-weight: 700; color: #374151; user-select: none;
+        }
+        details.cat > summary::-webkit-details-marker { display: none; }
+        details.cat > summary::before { content: "▸"; color: var(--primary-color); transition: transform .15s; }
+        details.cat[open] > summary::before { transform: rotate(90deg); }
+        details.cat > summary:hover { background: rgba(44,82,130,.06); }
+        details.cat > .cat-body { padding: 10px 13px 2px; border-top: 1px dashed var(--border-color); }
+        .cat-sum { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--ok); }
+        .cat-sum.empty { color: var(--text-muted); font-weight: 500; }
 
         /* simple-mode estimate badge */
         .est-amount { font-size: 12px; color: var(--ok); font-weight: 700; margin-left: 6px; }
@@ -395,57 +412,154 @@
                     <p class="note">入力内容から社会保険料・基礎控除（令和7年度税制改正準拠）・配偶者控除・扶養控除・障害者控除を自動推定し、結果に反映します。生命保険料控除や医療費控除などを反映したい場合は「詳細」モードをご利用ください。</p>
                 </div>
 
-                <!-- 詳細モード専用：既存の全入力欄（ロジック互換のため ID 温存） -->
+                <!-- 詳細モード専用：確定申告書第一表の区分に対応した折りたたみ入力（既存 ID は温存） -->
                 <div class="detail-only">
                     <div class="card">
-                        <h3><span class="sec-icon">🧾</span>社会保険・基礎控除</h3>
-                        <div class="form-group">
-                            <label>社会保険料計
-                                <span class="hint" tabindex="0" data-tip="源泉徴収票の『社会保険料等の金額』欄の合計額（健康保険・厚生年金・雇用保険など）。">ⓘ</span>
-                            </label>
-                            <input type="text" inputmode="numeric" id="socialInsurance" value="750,000" onfocus="unformat(this)" onblur="format(this); calculate()">
-                        </div>
-                        <div class="form-group">
-                            <label>基礎控除（令和7年度税制改正により所得金額に応じて変動）
-                                <span class="hint" tabindex="0" data-tip="令和7年度改正後の所得税の基礎控除。合計所得2,350万円以下は58万円、低所得層は最大95万円まで上乗せ。給与所得336万〜489万円のときは68万円。">ⓘ</span>
-                            </label>
-                            <input type="text" inputmode="numeric" id="basicDeduction" value="680,000" onfocus="unformat(this)" onblur="format(this); calculate()">
-                        </div>
+                        <h3><span class="sec-icon">💼</span>収入・所得（給与以外）</h3>
+                        <p class="note">確定申告書第一表の区分に対応しています。該当する区分を開いて入力してください。事業・不動産・雑（業務／その他）は申告書「所得金額等」欄の<strong>所得金額</strong>（収入から経費等を差し引いた額）を入力します。</p>
+                        <details class="cat" id="catBiz">
+                            <summary>事業（営業等・農業）<span class="cat-sum" id="sumBiz"></span></summary>
+                            <div class="cat-body">
+                                <div class="row2">
+                                    <div class="form-group"><label>営業等の所得金額</label><input type="text" inputmode="numeric" id="bizIncomeSales" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                                    <div class="form-group"><label>農業の所得金額</label><input type="text" inputmode="numeric" id="bizIncomeFarm" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                                </div>
+                            </div>
+                        </details>
+                        <details class="cat" id="catRealEstate">
+                            <summary>不動産<span class="cat-sum" id="sumRealEstate"></span></summary>
+                            <div class="cat-body">
+                                <div class="form-group"><label>不動産所得(賃貸収入など)</label><input type="text" inputmode="numeric" id="realEstateRental" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                            </div>
+                        </details>
+                        <details class="cat" id="catInterestDividend">
+                            <summary>利子・配当<span class="cat-sum" id="sumInterestDividend"></span></summary>
+                            <div class="cat-body">
+                                <div class="form-group"><label>利子所得（総合課税分）</label><input type="text" inputmode="numeric" id="interestIncome" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                                <div class="form-group"><label>上場株式等の配当等
+                                    <span class="hint" tabindex="0" data-tip="上部の「計算モード」で総合課税を選ぶと総合課税所得に合算、申告分離課税を選ぶと住民税5%の分離課税として扱います。">ⓘ</span></label><input type="text" inputmode="numeric" id="dividend" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                            </div>
+                        </details>
+                        <details class="cat" id="catMisc">
+                            <summary>雑（公的年金等・業務・その他）<span class="cat-sum" id="sumMisc"></span></summary>
+                            <div class="cat-body">
+                                <div class="row2">
+                                    <div class="form-group"><label>公的年金等の収入額
+                                        <span class="hint" tabindex="0" data-tip="公的年金等の源泉徴収票の支払金額。年齢区分に応じた速算表（令和2年分以後）で雑所得を自動計算します。公的年金等以外の所得が1,000万円を超える場合の控除減額には対応していません。">ⓘ</span></label><input type="text" inputmode="numeric" id="pensionIncome" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                                    <div class="form-group"><label>受給者の年齢（12月31日時点）</label><select id="pensionAge" onchange="calculate()"><option value="under65">65歳未満</option><option value="over65">65歳以上</option></select></div>
+                                </div>
+                                <div class="row2">
+                                    <div class="form-group"><label>業務の所得金額（副業等）</label><input type="text" inputmode="numeric" id="miscBizIncome" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                                    <div class="form-group"><label>その他の所得金額（個人年金等）</label><input type="text" inputmode="numeric" id="miscOtherIncome" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                                </div>
+                            </div>
+                        </details>
+                        <details class="cat" id="catTransfer">
+                            <summary>総合譲渡・一時<span class="cat-sum" id="sumTransfer"></span></summary>
+                            <div class="cat-body">
+                                <div class="form-group"><label>総合譲渡・一時所得の合計
+                                    <span class="hint" tabindex="0" data-tip="確定申告書第一表「所得金額等」⑪欄の金額（短期譲渡は全額、長期譲渡・一時所得は特別控除50万円と2分の1を適用した後の合算額）をそのまま入力します。">ⓘ</span></label><input type="text" inputmode="numeric" id="compTransferOnetime" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                            </div>
+                        </details>
+                        <details class="cat" id="catBunri">
+                            <summary>申告分離課税（株式・不動産譲渡）<span class="cat-sum" id="sumBunri"></span></summary>
+                            <div class="cat-body">
+                                <div class="form-group"><label>上場株式等の譲渡所得</label><input type="text" inputmode="numeric" id="capitalGain" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                                <div class="row2">
+                                    <div class="form-group"><label>不動産(短期譲渡所得)</label><input type="text" inputmode="numeric" id="realEstateShort" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                                    <div class="form-group"><label>不動産(長期譲渡所得)</label><input type="text" inputmode="numeric" id="realEstateLong" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                                </div>
+                            </div>
+                        </details>
                     </div>
 
                     <div class="card">
-                        <h3><span class="sec-icon">👤</span>人的控除・その他控除</h3>
-                        <div class="form-group"><label>配偶者（特別）控除</label><input type="text" inputmode="numeric" id="spouseDeduction" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
-                        <div class="form-group"><label>扶養控除</label><input type="text" inputmode="numeric" id="dependentDeduction" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
-                        <div class="form-group"><label>障害者控除</label><input type="text" inputmode="numeric" id="disabilityDeduction" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
-                        <div class="form-group"><label>地震保険料控除</label><input type="text" inputmode="numeric" id="earthquakeIns" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
-                    </div>
-
-                    <div class="card">
-                        <h3><span class="sec-icon">🛡️</span>生命保険料（新制度）</h3>
-                        <div class="form-group"><label>新生命保険料
-                            <span class="hint" tabindex="0" data-tip="源泉徴収票の『生命保険料の金額の内訳』にある新生命保険料の支払額。控除額ではなく支払額を入力します。">ⓘ</span></label><input type="text" inputmode="numeric" id="newLifeIns" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
-                        <div class="form-group"><label>介護医療保険料</label><input type="text" inputmode="numeric" id="careMedIns" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
-                        <div class="form-group"><label>新個人年金料</label><input type="text" inputmode="numeric" id="newAnnuityIns" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
-                    </div>
-
-                    <div class="card">
-                        <h3><span class="sec-icon">🏥</span>所得関連</h3>
-                        <div class="form-group"><label>医療費控除等</label><input type="text" inputmode="numeric" id="medicalDeduction" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
-                    </div>
-
-                    <div class="card">
-                        <h3><span class="sec-icon">🏠</span>不動産・株式等</h3>
-                        <div class="form-group"><label>不動産所得(賃貸収入など)</label><input type="text" inputmode="numeric" id="realEstateRental" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
-                        <div class="form-group"><label>不動産(短期譲渡所得)</label><input type="text" inputmode="numeric" id="realEstateShort" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
-                        <div class="form-group"><label>不動産(長期譲渡所得)</label><input type="text" inputmode="numeric" id="realEstateLong" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                        <h3><span class="sec-icon">🧾</span>所得控除</h3>
+                        <details class="cat" id="catSocial" open>
+                            <summary>社会保険料・基礎控除など<span class="cat-sum" id="sumSocial"></span></summary>
+                            <div class="cat-body">
+                                <div class="form-group">
+                                    <label>社会保険料計
+                                        <span class="hint" tabindex="0" data-tip="源泉徴収票の『社会保険料等の金額』欄の合計額（健康保険・厚生年金・雇用保険など）。">ⓘ</span>
+                                    </label>
+                                    <input type="text" inputmode="numeric" id="socialInsurance" value="750,000" onfocus="unformat(this)" onblur="format(this); calculate()">
+                                </div>
+                                <div class="form-group">
+                                    <label>基礎控除（令和7年度税制改正により所得金額に応じて変動）
+                                        <span class="hint" tabindex="0" data-tip="令和7年度改正後の所得税の基礎控除。合計所得2,350万円以下は58万円、低所得層は最大95万円まで上乗せ。給与所得336万〜489万円のときは68万円。">ⓘ</span>
+                                    </label>
+                                    <input type="text" inputmode="numeric" id="basicDeduction" value="680,000" onfocus="unformat(this)" onblur="format(this); calculate()">
+                                </div>
+                                <div class="form-group"><label>小規模企業共済等掛金控除（iDeCo等）</label><input type="text" inputmode="numeric" id="mutualAidDeduction" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                            </div>
+                        </details>
+                        <details class="cat" id="catPersonal">
+                            <summary>配偶者・扶養・障害者など<span class="cat-sum" id="sumPersonal"></span></summary>
+                            <div class="cat-body">
+                                <div class="form-group"><label>配偶者控除</label>
+                                    <select id="spouseType" onchange="onPersonalCountChange()">
+                                        <option value="none">なし</option>
+                                        <option value="general">あり（一般 38万円）</option>
+                                        <option value="elderly">あり（老人 70歳以上 48万円）</option>
+                                    </select>
+                                </div>
+                                <label>扶養している人数</label>
+                                <div class="row2">
+                                    <div class="form-group"><label style="font-weight:500;font-size:12.5px;">一般扶養（38万円/人）</label><input type="number" id="depGeneral" value="0" min="0" oninput="onPersonalCountChange()"></div>
+                                    <div class="form-group"><label style="font-weight:500;font-size:12.5px;">特定扶養 19〜22歳（63万円/人）</label><input type="number" id="depSpecific" value="0" min="0" oninput="onPersonalCountChange()"></div>
+                                    <div class="form-group"><label style="font-weight:500;font-size:12.5px;">老人扶養 70歳〜（48万円/人）</label><input type="number" id="depElderly" value="0" min="0" oninput="onPersonalCountChange()"></div>
+                                    <div class="form-group"><label style="font-weight:500;font-size:12.5px;">同居老親等（58万円/人）</label><input type="number" id="depElderlyLive" value="0" min="0" oninput="onPersonalCountChange()"></div>
+                                </div>
+                                <label>障害者控除（人数）</label>
+                                <div class="row2">
+                                    <div class="form-group"><label style="font-weight:500;font-size:12.5px;">一般障害者（27万円/人）</label><input type="number" id="disGeneral" value="0" min="0" oninput="onPersonalCountChange()"></div>
+                                    <div class="form-group"><label style="font-weight:500;font-size:12.5px;">特別障害者（40万円/人）</label><input type="number" id="disSpecial" value="0" min="0" oninput="onPersonalCountChange()"></div>
+                                    <div class="form-group"><label style="font-weight:500;font-size:12.5px;">同居特別障害者（75万円/人）</label><input type="number" id="disLive" value="0" min="0" oninput="onPersonalCountChange()"></div>
+                                </div>
+                                <div class="row2">
+                                    <div class="form-group"><label>寡婦・ひとり親控除</label>
+                                        <select id="widowStatus" onchange="calculate()">
+                                            <option value="none">なし</option>
+                                            <option value="widow">寡婦（27万円）</option>
+                                            <option value="single">ひとり親（35万円）</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group"><label>勤労学生控除</label>
+                                        <select id="workingStudent" onchange="calculate()">
+                                            <option value="no">なし</option>
+                                            <option value="yes">あり（27万円）</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group"><label>特定親族特別控除（令和7年新設）
+                                    <span class="hint" tabindex="0" data-tip="19歳以上23歳未満で合計所得58万円超123万円以下の親族がいる場合の控除額（3万〜63万円）。年末調整・確定申告の控除額を入力してください。住民税側は上限45万円で自動計算します。">ⓘ</span></label><input type="text" inputmode="numeric" id="specialParentDeduction" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                                <p class="note">下の金額欄は上の人数選択から自動計算されます（直接編集も可能。編集した場合、住民税側の控除額と調整控除は概算になります）。配偶者特別控除は配偶者控除の金額欄に合算して入力してください。<strong>雑損控除は本アプリでは対応していません。</strong></p>
+                                <div class="form-group"><label>配偶者（特別）控除</label><input type="text" inputmode="numeric" id="spouseDeduction" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                                <div class="form-group"><label>扶養控除</label><input type="text" inputmode="numeric" id="dependentDeduction" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                                <div class="form-group"><label>障害者控除</label><input type="text" inputmode="numeric" id="disabilityDeduction" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                            </div>
+                        </details>
+                        <details class="cat" id="catLife">
+                            <summary>生命保険料（新制度）<span class="cat-sum" id="sumLife"></span></summary>
+                            <div class="cat-body">
+                                <div class="form-group"><label>新生命保険料
+                                    <span class="hint" tabindex="0" data-tip="源泉徴収票の『生命保険料の金額の内訳』にある新生命保険料の支払額。控除額ではなく支払額を入力します。">ⓘ</span></label><input type="text" inputmode="numeric" id="newLifeIns" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                                <div class="form-group"><label>介護医療保険料</label><input type="text" inputmode="numeric" id="careMedIns" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                                <div class="form-group"><label>新個人年金料</label><input type="text" inputmode="numeric" id="newAnnuityIns" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                            </div>
+                        </details>
+                        <details class="cat" id="catOtherDed">
+                            <summary>医療費・地震保険料<span class="cat-sum" id="sumOtherDed"></span></summary>
+                            <div class="cat-body">
+                                <div class="form-group"><label>医療費控除等</label><input type="text" inputmode="numeric" id="medicalDeduction" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                                <div class="form-group"><label>地震保険料控除</label><input type="text" inputmode="numeric" id="earthquakeIns" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
+                            </div>
+                        </details>
                     </div>
 
                     <div class="card">
                         <h3><span class="sec-icon">📉</span>税額控除</h3>
                         <div class="form-group"><label>住宅ローン控除額(住宅借入金等特別控除額)</label><input type="text" inputmode="numeric" id="mortgageCredit" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
-                        <div class="form-group"><label>上場株式等の配当等</label><input type="text" inputmode="numeric" id="dividend" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
-                        <div class="form-group"><label>上場株式等の譲渡所得</label><input type="text" inputmode="numeric" id="capitalGain" value="0" onfocus="unformat(this)" onblur="format(this); calculate()"></div>
                     </div>
                 </div>
 
@@ -471,11 +585,13 @@
                 <div class="result-row main"><span>寄付金限度額（目安）</span><span id="resLimit">0 円</span></div>
 
                 <div class="result-row"><span>給与所得控除後金額</span><span id="resSalaryInc">0 円</span></div>
+                <div class="result-row"><span>総所得金額（総合課税分）</span><span id="resTotalIncome">0 円</span></div>
                 <div class="result-row"><span>生命保険料控除額</span><span id="resLifeDeduction">0 円</span></div>
                 <div class="result-row"><span>所得控除額合計</span><span id="resTotalDeduction">0 円</span></div>
                 <div class="result-row"><span>課税所得額</span><span id="resTaxableInc">0 円</span></div>
                 <div class="result-row"><span>適用所得税率</span><span id="resTaxRate">0 %</span></div>
                 <div class="result-row"><span>住民税所得割額（年）</span><span id="resResidentTaxYear">0 円</span></div>
+                <div class="result-row"><span>調整控除（住民税）</span><span id="resAdjustCredit">0 円</span></div>
                 <div class="result-row"><span>住民税（月額目安）</span><span id="resResidentTaxMonth">0 円</span></div>
                 <h4 style="margin-top:20px;">寄付金控除の内訳</h4>
                 <div class="result-row"><span>所得税からの控除</span><span id="resDonationIncomeTax">0 円</span></div>
@@ -509,12 +625,13 @@
             <div class="wf-label">STEP 1: 所得金額の算出</div>
             <p><strong>給与所得 = 支払金額 － 給与所得控除</strong></p>
             <p>給与所得控除は、令和7年分以後の税制に基づき、最低保障65万円（給与収入190万円以下は一律65万円）から最大195万円（収入850万円超）まで段階的に計算されます。</p>
+            <p>給与以外の所得は、確定申告書第一表の区分（事業〔営業等・農業〕・不動産・利子・配当・雑〔公的年金等・業務・その他〕・総合譲渡一時）で入力でき、総合課税所得に合算されます。公的年金等は収入額と年齢区分（65歳未満/以上）から速算表（令和2年分以後）で雑所得を自動計算します。総合譲渡・一時は申告書⑪欄の金額（長期・一時の2分の1適用後）をそのまま入力する方式です。</p>
         </div>
 
         <div class="wf-box">
             <div class="wf-label">STEP 2: 所得控除の適用</div>
             <p><strong>課税所得 = 所得金額 － 所得控除合計</strong>（1,000円未満切り捨て）</p>
-            <p>所得控除には、社会保険料、基礎控除（本アプリで編集可）、医療費控除、そして自動計算された生命保険料控除が含まれます。所得税と住民税では控除額が異なるため（基礎控除は住民税では上限43万円、生命保険料控除は住民税専用の計算式、地震保険料控除は住民税では2分の1、配偶者控除は住民税では5万円少ない等）、本アプリは<strong>所得税用と住民税用の控除合計を別々に集計</strong>しています。※扶養控除・障害者控除の所得税・住民税差は今後のアップデートで人数入力とあわせて精緻化予定です。</p>
+            <p>所得控除には、社会保険料、基礎控除（本アプリで編集可）、小規模企業共済等掛金、医療費控除、寡婦・ひとり親・勤労学生控除、特定親族特別控除（令和7年新設。住民税側は上限45万円）、そして自動計算された生命保険料控除が含まれます。所得税と住民税では控除額が異なるため（基礎控除は住民税では上限43万円、生命保険料控除は住民税専用の計算式、地震保険料控除は住民税では2分の1等）、本アプリは<strong>所得税用と住民税用の控除合計を別々に集計</strong>しています。配偶者・扶養・障害者控除は<strong>区分別の人数で入力</strong>すると、住民税側の控除額（例: 一般扶養 33万円）と調整控除の人的控除差を区分ごとに精密計算します（金額欄を直接編集した場合は概算にフォールバック）。※雑損控除は本アプリでは対応していません。</p>
         </div>
 
         <div class="wf-box">
@@ -531,7 +648,7 @@
 
         <div class="wf-box">
             <div class="wf-label">STEP 5: 最新の税制改正（令和7年度等）への対応</div>
-            <p>令和7年度より基礎控除等が引き上げられます。本シミュレーターでは基礎控除を直接編集可能にし、人的控除や不動産譲渡（短期・長期）にも対応することで、法改正や個人の複雑な控除状況に正確に追従できるよう設計しています。</p>
+            <p>令和7年度税制改正（基礎控除の見直し・給与所得控除の最低保障65万円への引上げ・特定親族特別控除の新設）に対応しています。基礎控除は本アプリで直接編集可能にし、人的控除や不動産譲渡（短期・長期）にも対応することで、法改正や個人の複雑な控除状況に正確に追従できるよう設計しています。</p>
         </div>
 
         <div class="wf-box">
@@ -634,7 +751,7 @@
     </div>
 
     <footer>
-        <p>&copy; 2026 Naoto Yamabe. All rights reserved. — ふるさと納税シミュレーター v1.4</p>
+        <p>&copy; 2026 Naoto Yamabe. All rights reserved. — ふるさと納税シミュレーター v2.0-beta</p>
     </footer>
 </div>
 
@@ -674,6 +791,72 @@
         }
     }
 
+    // 公的年金等に係る雑所得の速算（令和2年分以後・公的年金等以外の合計所得1,000万円以下の区分）
+    function calcPensionIncome(revenue, isOver65) {
+        if (revenue <= 0) return 0;
+        if (isOver65) {
+            if (revenue <= 1100000) return 0;
+            if (revenue <= 3300000) return revenue - 1100000;
+            if (revenue <= 4100000) return revenue * 0.75 - 275000;
+            if (revenue <= 7700000) return revenue * 0.85 - 685000;
+            if (revenue <= 10000000) return revenue * 0.95 - 1455000;
+            return revenue - 1955000;
+        } else {
+            if (revenue <= 600000) return 0;
+            if (revenue <= 1300000) return revenue - 600000;
+            if (revenue <= 4100000) return revenue * 0.75 - 275000;
+            if (revenue <= 7700000) return revenue * 0.85 - 685000;
+            if (revenue <= 10000000) return revenue * 0.95 - 1455000;
+            return revenue - 1955000;
+        }
+    }
+
+    // 人的控除の区分別金額（inc=所得税 / res=住民税 / diff=調整控除用の人的控除差）
+    const PERSONAL_DED = {
+        spouse:  { general: { inc: 380000, res: 330000, diff: 50000 },  elderly: { inc: 480000, res: 380000, diff: 100000 } },
+        dep:     { general: { inc: 380000, res: 330000, diff: 50000 },  specific: { inc: 630000, res: 450000, diff: 180000 },
+                   elderly: { inc: 480000, res: 380000, diff: 100000 }, elderlyLive: { inc: 580000, res: 450000, diff: 130000 } },
+        dis:     { general: { inc: 270000, res: 260000, diff: 10000 },  special: { inc: 400000, res: 300000, diff: 100000 },
+                   live: { inc: 750000, res: 530000, diff: 220000 } },
+        widow:   { widow: { inc: 270000, res: 260000, diff: 10000 },    single: { inc: 350000, res: 300000, diff: 50000 } },
+        student: { inc: 270000, res: 260000, diff: 10000 }
+    };
+
+    // 区分別人数 → 既存の金額欄へ自動反映（金額欄は編集可能のまま。編集すると住民税側は近似にフォールバック）
+    function onPersonalCountChange() {
+        const sp = document.getElementById('spouseType').value;
+        setField('spouseDeduction', sp === 'none' ? 0 : PERSONAL_DED.spouse[sp].inc);
+        setField('dependentDeduction',
+            getNum('depGeneral') * 380000 + getNum('depSpecific') * 630000 +
+            getNum('depElderly') * 480000 + getNum('depElderlyLive') * 580000);
+        setField('disabilityDeduction',
+            getNum('disGeneral') * 270000 + getNum('disSpecial') * 400000 + getNum('disLive') * 750000);
+        calculate();
+    }
+
+    // 折りたたみカテゴリ見出しの入力サマリ表示（表示のみ・計算には無関係）
+    function updateCatSummaries() {
+        const setSum = (id, val) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (val > 0) { el.textContent = Math.floor(val).toLocaleString() + ' 円'; el.classList.remove('empty'); }
+            else { el.textContent = '未入力'; el.classList.add('empty'); }
+        };
+        const widowVal = { none: 0, widow: 270000, single: 350000 }[document.getElementById('widowStatus').value] || 0;
+        const studentVal = document.getElementById('workingStudent').value === 'yes' ? 270000 : 0;
+        setSum('sumBiz', getNum('bizIncomeSales') + getNum('bizIncomeFarm'));
+        setSum('sumRealEstate', getNum('realEstateRental'));
+        setSum('sumInterestDividend', getNum('interestIncome') + getNum('dividend'));
+        setSum('sumMisc', getNum('pensionIncome') + getNum('miscBizIncome') + getNum('miscOtherIncome'));
+        setSum('sumTransfer', getNum('compTransferOnetime'));
+        setSum('sumBunri', getNum('capitalGain') + getNum('realEstateShort') + getNum('realEstateLong'));
+        setSum('sumSocial', getNum('socialInsurance') + getNum('basicDeduction') + getNum('mutualAidDeduction'));
+        setSum('sumPersonal', getNum('spouseDeduction') + getNum('dependentDeduction') + getNum('disabilityDeduction')
+            + getNum('specialParentDeduction') + widowVal + studentVal);
+        setSum('sumLife', getNum('newLifeIns') + getNum('careMedIns') + getNum('newAnnuityIns'));
+        setSum('sumOtherDed', getNum('medicalDeduction') + getNum('earthquakeIns'));
+    }
+
     function calculate() {
         const mode = document.getElementById('taxMode').value;
         const income = getNum('income');
@@ -694,6 +877,18 @@
         const earthquakeIns = getNum('earthquakeIns');
         const mortgageCredit = getNum('mortgageCredit');
 
+        // v2.0 Phase 2: 申告書第一表の区分に対応した所得・控除
+        const bizIncome = getNum('bizIncomeSales') + getNum('bizIncomeFarm');
+        const interest = getNum('interestIncome');
+        const pension = calcPensionIncome(getNum('pensionIncome'), document.getElementById('pensionAge').value === 'over65');
+        const miscIncome = getNum('miscBizIncome') + getNum('miscOtherIncome');
+        const compTransfer = getNum('compTransferOnetime');
+        const mutualAid = getNum('mutualAidDeduction');
+        const widowStatus = document.getElementById('widowStatus').value;
+        const widowDed = widowStatus === 'none' ? null : PERSONAL_DED.widow[widowStatus];
+        const studentOn = document.getElementById('workingStudent').value === 'yes';
+        const specialParent = getNum('specialParentDeduction');
+
         const lifeDedInc = Math.min(120000, calcLifeInsDeduction(getNum('newLifeIns'), false) + calcLifeInsDeduction(getNum('careMedIns'), false) + calcLifeInsDeduction(getNum('newAnnuityIns'), false));
         const lifeDedRes = Math.min(70000, calcLifeInsDeduction(getNum('newLifeIns'), true) + calcLifeInsDeduction(getNum('careMedIns'), true) + calcLifeInsDeduction(getNum('newAnnuityIns'), true));
 
@@ -707,12 +902,14 @@
         else if(income <= 8500000) salaryDeduction = income * 0.1 + 1100000;
         else salaryDeduction = 1950000;
 
-        // 不動産所得(総合課税分)を合算
+        // 総合課税の所得を合算（給与＋事業＋不動産＋利子＋雑（年金・業務・その他）＋総合譲渡一時＋総合モード時の配当）
         let salaryIncome = Math.max(0, income - salaryDeduction);
-        let sogoIncome = salaryIncome + realEstateRental + (mode === 'sogo' ? dividend : 0);
+        let sogoIncome = salaryIncome + bizIncome + realEstateRental + interest + pension + miscIncome + compTransfer
+                       + (mode === 'sogo' ? dividend : 0);
 
         // 所得控除額合計（所得税用）
-        let totalDeductionInc = socialIns + basicDed + lifeDedInc + medical + spouseDed + dependentDed + disabilityDed + earthquakeIns;
+        let totalDeductionInc = socialIns + basicDed + lifeDedInc + medical + spouseDed + dependentDed + disabilityDed + earthquakeIns
+                              + mutualAid + (widowDed ? widowDed.inc : 0) + (studentOn ? PERSONAL_DED.student.inc : 0) + specialParent;
         // 課税所得（所得税・1,000円未満切捨て）
         let taxableInc = Math.floor(Math.max(0, sogoIncome - totalDeductionInc) / 1000) * 1000;
 
@@ -726,12 +923,42 @@
         else taxRate = 0.45;
 
         // ===== 住民税所得割（市区町村民税6%＋都道府県民税4%に分計・実務丸め）=====
+        // 人的控除（配偶者・扶養・障害者）: 区分別人数と金額欄が一致していれば住民税側控除額と
+        // 調整控除用の人的控除差を区分別に精密算出。金額欄が手動編集されている場合は近似
+        //（住民税額=所得税額・人的控除差は基礎5万+配偶者5万のみ）にフォールバック
+        const spType = document.getElementById('spouseType').value;
+        const depCnt = { general: getNum('depGeneral'), specific: getNum('depSpecific'),
+                         elderly: getNum('depElderly'), elderlyLive: getNum('depElderlyLive') };
+        const disCnt = { general: getNum('disGeneral'), special: getNum('disSpecial'), live: getNum('disLive') };
+        const expSpouse = spType === 'none' ? 0 : PERSONAL_DED.spouse[spType].inc;
+        const expDep = depCnt.general * 380000 + depCnt.specific * 630000 + depCnt.elderly * 480000 + depCnt.elderlyLive * 580000;
+        const expDis = disCnt.general * 270000 + disCnt.special * 400000 + disCnt.live * 750000;
+        const countsExact = (spouseDed === expSpouse && dependentDed === expDep && disabilityDed === expDis);
+
+        let spouseRes, depRes, disRes, personalDiff;
+        if (countsExact) {
+            spouseRes = spType === 'none' ? 0 : PERSONAL_DED.spouse[spType].res;
+            depRes = depCnt.general * 330000 + depCnt.specific * 450000 + depCnt.elderly * 380000 + depCnt.elderlyLive * 450000;
+            disRes = disCnt.general * 260000 + disCnt.special * 300000 + disCnt.live * 530000;
+            personalDiff = (basicDed > 0 ? 50000 : 0)
+                         + (spType === 'none' ? 0 : PERSONAL_DED.spouse[spType].diff)
+                         + depCnt.general * 50000 + depCnt.specific * 180000 + depCnt.elderly * 100000 + depCnt.elderlyLive * 130000
+                         + disCnt.general * 10000 + disCnt.special * 100000 + disCnt.live * 220000;
+        } else {
+            spouseRes = Math.max(0, spouseDed - (spouseDed > 0 ? 50000 : 0));
+            depRes = dependentDed;
+            disRes = disabilityDed;
+            personalDiff = (basicDed > 0 ? 50000 : 0) + (spouseDed > 0 ? 50000 : 0);
+        }
+        if (widowDed) personalDiff += widowDed.diff;
+        if (studentOn) personalDiff += PERSONAL_DED.student.diff;
+
         // 所得控除合計（住民税用）: 生命保険料控除は住民税式(lifeDedRes)・基礎控除は上限43万円・
-        // 地震保険料は所得税控除額の1/2。配偶者控除は5万円差で減額、扶養・障害者控除は
-        // 所得税額をそのまま使用（人的控除差の精緻化は区分別人数入力とあわせて Phase 2 で実施）
+        // 地震保険料は所得税控除額の1/2・特定親族特別控除は上限45万円（調整控除の対象外）
         let totalDeductionRes = socialIns + Math.min(430000, basicDed) + lifeDedRes + medical
-                              + Math.max(0, spouseDed - (spouseDed > 0 ? 50000 : 0))
-                              + dependentDed + disabilityDed + (earthquakeIns / 2);
+                              + spouseRes + depRes + disRes + (earthquakeIns / 2)
+                              + mutualAid + (widowDed ? widowDed.res : 0) + (studentOn ? PERSONAL_DED.student.res : 0)
+                              + Math.min(450000, specialParent);
 
         // 課税標準（各区分とも1,000円未満切捨て）
         const floor1000 = (n) => Math.floor(Math.max(0, n) / 1000) * 1000;
@@ -746,9 +973,8 @@
         let prefTax = resStdSogo * 0.04 + (resStdDividend + resStdCapGain) * 0.02 + resStdReShort * 0.036 + resStdReLong * 0.02;
         let totalResidentTax = cityTax + prefTax;
 
-        // 調整控除（税額控除・最低2,500円）。人的控除差は「基礎控除5万円＋配偶者控除適用時5万円」の
-        // 近似（Phase 2 で区分別人数入力により精緻化）。基礎控除0円（合計所得2,500万円超相当）は適用なし
-        let personalDiff = (basicDed > 0 ? 50000 : 0) + (spouseDed > 0 ? 50000 : 0);
+        // 調整控除（税額控除・最低2,500円）。人的控除差は上で算出済み（人数入力時は区分別に精密、
+        // 金額手動編集時は近似）。基礎控除0円（合計所得2,500万円超相当）かつ他の人的控除もない場合は適用なし
         let adjustCredit = 0;
         if (personalDiff > 0 && resStdSogo > 0) {
             if (resStdSogo <= 2000000) {
@@ -786,6 +1012,8 @@
         const f = (n) => Math.floor(n).toLocaleString();
         document.getElementById('resLimit').innerText = f(limit) + " 円";
         document.getElementById('resSalaryInc').innerText = f(salaryIncome) + " 円";
+        document.getElementById('resTotalIncome').innerText = f(sogoIncome) + " 円";
+        document.getElementById('resAdjustCredit').innerText = f(adjustCredit) + " 円";
         document.getElementById('resLifeDeduction').innerText = f(lifeDedInc) + " 円";
         document.getElementById('resTotalDeduction').innerText = f(totalDeductionInc) + " 円";
         document.getElementById('resTaxableInc').innerText = f(taxableInc) + " 円";
@@ -801,6 +1029,9 @@
         // ヒーロー表示を resLimit と同期（表示のみ）
         const hero = document.getElementById('resLimitHero');
         if (hero) hero.innerText = f(limit) + " 円";
+
+        // 折りたたみカテゴリの見出しサマリを更新（表示のみ）
+        updateCatSummaries();
     }
 
     /* ===== 入力モード（かんたん / 詳細）===== */
@@ -880,8 +1111,22 @@
 
         // 簡易モードで扱わない控除はゼロにして概算（詳細モードで上書き可能）
         ['medicalDeduction','earthquakeIns','newLifeIns','careMedIns','newAnnuityIns',
-         'realEstateRental','realEstateShort','realEstateLong','mortgageCredit','dividend','capitalGain']
+         'realEstateRental','realEstateShort','realEstateLong','mortgageCredit','dividend','capitalGain',
+         'bizIncomeSales','bizIncomeFarm','interestIncome','pensionIncome','miscBizIncome','miscOtherIncome',
+         'compTransferOnetime','mutualAidDeduction','specialParentDeduction']
             .forEach(id => setField(id, 0));
+        document.getElementById('widowStatus').value = 'none';
+        document.getElementById('workingStudent').value = 'no';
+
+        // 家族構成を詳細モードの人数欄にも同期（住民税側控除額・調整控除の精密計算のため）
+        document.getElementById('spouseType').value = document.getElementById('simpleSpouse').value === 'yes' ? 'general' : 'none';
+        document.getElementById('depGeneral').value = getNum('simpleDepGeneral');
+        document.getElementById('depSpecific').value = getNum('simpleDepSpecific');
+        document.getElementById('depElderly').value = getNum('simpleDepElderly');
+        document.getElementById('depElderlyLive').value = getNum('simpleDepElderlyLive');
+        document.getElementById('disGeneral').value = getNum('simpleDis');
+        document.getElementById('disSpecial').value = getNum('simpleDisSp');
+        document.getElementById('disLive').value = getNum('simpleDisLive');
 
         calculate();
     }
@@ -1016,6 +1261,8 @@
             const v = ocrPending[m.key];
             if (v !== undefined && v !== null && v !== '') setField(m.id, Number(v));
         });
+        // 反映先のカテゴリを開いて反映結果を見えるようにする
+        ['catSocial','catLife'].forEach(id => { const el = document.getElementById(id); if (el) el.open = true; });
         calculate();
         document.getElementById('ocrPreview').classList.remove('show');
         showStatus('ocrStatus', 'ok', '読み取り結果を入力欄に反映しました。原本とご確認ください。');
@@ -1054,7 +1301,7 @@
         const type = document.getElementById('inquiryType').value;
         const name = document.getElementById('inquiryName').value;
         const content = document.getElementById('inquiryContent').value;
-        const subject = encodeURIComponent(`【ふるさと納税シミュレーターv1.4】${type}`);
+        const subject = encodeURIComponent(`【ふるさと納税シミュレーターv2.0-beta】${type}`);
         const body = encodeURIComponent(`種類: ${type}\n氏名: ${name}\n内容:\n${content}`);
         window.location.href = `mailto:petro.naoto@gmail.com?subject=${subject}&body=${body}`;
     }
