@@ -5,11 +5,11 @@ Claude Code 用のプロジェクトメモリです。**毎セッションで以
 ## プロジェクト概要
 
 - **アプリ**: ふるさと納税シミュレーター — 日本のふるさと納税における寄付金限度額（自己負担 2,000 円で済む上限額）を概算し、確定申告・住民税通知書との突合（振り返り）を支援する Web アプリ。
-- **バージョン**: 現行リリース v1.4 系（README は v1.4.1 表記）。**v2.0 を開発中**（計画は `docs/開発計画書_v2.0.md`・2026-08-02 Naoto 承認済み）。
+- **バージョン**: **v2.0-beta**（index.html の title・footer・sendEmail 件名）。README は v1.4.1 表記のまま（Phase 6 で最終化）。計画は `docs/開発計画書_v2.0.md`（2026-08-02 Naoto 承認済み）。
 - **開発者**: Naoto Yamabe（petro.naoto@gmail.com）
 - **デプロイ先**: Vercel。**GitHub `main` への push で本番自動デプロイ**。リポジトリは **PUBLIC**。
 - **アーキテクチャ**:
-  - `index.html` — 単一ファイルのフロントエンド（バニラ JS + インライン CSS、ビルドレス、約 1,040 行）。税額・限度額計算はすべてクライアントサイドで完結し外部送信しない（プライバシーポリシーで明記した設計方針）。
+  - `index.html` — 単一ファイルのフロントエンド（バニラ JS + インライン CSS、ビルドレス、約 1,310 行）。税額・限度額計算はすべてクライアントサイドで完結し外部送信しない（プライバシーポリシーで明記した設計方針）。
   - `api/ocr.py` — Vercel サーバーレス Python 関数。源泉徴収票・住民税通知書の画像/PDF を Gemini API（`gemini-2.5-flash-lite`、Naoto 承認済みの非 OSS 採用）へ転送する薄いプロキシ。標準ライブラリのみ使用。
   - `background.png` — 背景画像（`.bg-container` が参照）。リネーム・削除しない。
   - vercel.json / package.json は存在しない（Vercel ゼロコンフィグ）。`api/requirements.txt` は実質空（標準ライブラリのみの宣言）。
@@ -19,8 +19,8 @@ Claude Code 用のプロジェクトメモリです。**毎セッションで以
 | Phase | 内容 | 状態 |
 |---|---|---|
 | 0 | CLAUDE.md 全面更新・開発計画書のコミット | 完了（PR #2） |
-| 1 | 計算エンジン v2.0（実務丸め・調整控除・区/都分計・lifeDedRes 修正・R7 税制） | **今ここ（実装済み・レビュー中）** |
-| 2 | 機能① UI 刷新（申告区分対応・折りたたみ入力） | 未着手 |
+| 1 | 計算エンジン v2.0（実務丸め・調整控除・区/都分計・lifeDedRes 修正・R7 税制） | 完了（PR #3） |
+| 2 | 機能① UI 刷新（申告区分対応・折りたたみ入力・人数入力による精緻化） | **今ここ（実装済み・レビュー中）** |
 | 3 | 機能③ 住民税通知書ギャップ評価の精緻化 | 未着手 |
 | 4 | 機能② 還付額予測 + 確定申告ギャップ評価 | 未着手 |
 | 5 | AI 解説（api/explain.py） | 未着手 |
@@ -34,10 +34,13 @@ Claude Code 用のプロジェクトメモリです。**毎セッションで以
 1. **明示的な指示がない限り、既存の機能・関数・要素 ID・定数・税率テーブルを簡略化・リファクタリング・削除・リネームしない。** 機能の無断欠落（サイレント・フィーチャーロス）が本プロジェクト最大の失敗モード。
 2. **差分は外科的かつ最小限に。** 小さな変更のためにファイル全体やセクション全体を再生成しない。
 3. **動作している既存コードを「改善」しない**（書式・スタイル・近代化など）。依頼があった場合のみ。
-4. **要素 ID は API である。** ID の変更は全参照箇所を同時に更新する場合かつ指示があった場合のみ。現行 v1.4 の全 ID（変更禁止・要保全）:
+4. **要素 ID は API である。** ID の変更は全参照箇所を同時に更新する場合かつ指示があった場合のみ。現行 v2.0-beta の全 ID（変更禁止・要保全）:
    - 詳細入力: `taxMode`, `income`, `socialInsurance`, `basicDeduction`, `spouseDeduction`, `dependentDeduction`, `disabilityDeduction`, `earthquakeIns`, `newLifeIns`, `careMedIns`, `newAnnuityIns`, `medicalDeduction`, `realEstateRental`, `realEstateShort`, `realEstateLong`, `mortgageCredit`, `dividend`, `capitalGain`, `donation`
+   - 詳細入力（Phase 2 追加・申告区分）: `bizIncomeSales`, `bizIncomeFarm`, `interestIncome`, `pensionIncome`, `pensionAge`, `miscBizIncome`, `miscOtherIncome`, `compTransferOnetime`, `mutualAidDeduction`, `specialParentDeduction`
+   - 詳細入力（Phase 2 追加・人的控除の区分別人数）: `spouseType`, `depGeneral`, `depSpecific`, `depElderly`, `depElderlyLive`, `disGeneral`, `disSpecial`, `disLive`, `widowStatus`, `workingStudent`
+   - 折りたたみカテゴリ（details 要素）: `catBiz`, `catRealEstate`, `catInterestDividend`, `catMisc`, `catTransfer`, `catBunri`, `catSocial`, `catPersonal`, `catLife`, `catOtherDed`（見出しサマリ: `sumBiz` ほか `sum*` 10 個）
    - かんたんモード入力: `siRate`, `simpleSpouse`, `simpleDepGeneral`, `simpleDepSpecific`, `simpleDepElderly`, `simpleDepElderlyLive`, `simpleDis`, `simpleDisSp`, `simpleDisLive`（コンテナ: `inputModeSeg`）
-   - 結果: `resLimit`（非表示だが calculate() の書き込み対象・削除禁止）, `resLimitHero`, `resSalaryInc`, `resLifeDeduction`, `resTotalDeduction`, `resTaxableInc`, `resTaxRate`, `resResidentTaxYear`, `resResidentTaxMonth`, `resDonationIncomeTax`, `resDonationResBasic`, `resDonationResSpecial`, `warningMessage`, `siEstimate`
+   - 結果: `resLimit`（非表示だが calculate() の書き込み対象・削除禁止）, `resLimitHero`, `resSalaryInc`, `resTotalIncome`, `resLifeDeduction`, `resTotalDeduction`, `resTaxableInc`, `resTaxRate`, `resResidentTaxYear`, `resAdjustCredit`, `resResidentTaxMonth`, `resDonationIncomeTax`, `resDonationResBasic`, `resDonationResSpecial`, `warningMessage`, `siEstimate`
    - OCR・照合: `ocrStatus`, `ocrPreview`, `ocrPreviewTable`, `verifyStatus`, `verifyResult`
    - 問い合わせ: `inquiryType`, `inquiryName`, `inquiryContent`
 5. **フロント/バックの暗黙契約を片側だけ変更しない:**
@@ -85,8 +88,10 @@ Phase 1 で有効化された実装（令和 7 年分以後の税制・住民税
 | > 8,500,000 | 1,950,000 |
 
 - 給与所得 = `max(0, 収入 − 給与所得控除)`
-- 総合課税所得 = 給与所得 + 不動産所得（賃貸） + （総合課税モード時のみ配当）
-- ※同じテーブルが `estimateSimpleMode()` にも複製されている。**両方を同時に更新すること。**
+- 総合課税所得 = 給与所得 + 事業（営業等 `bizIncomeSales` + 農業 `bizIncomeFarm`）+ 不動産（賃貸）+ 利子 + 公的年金等の雑所得（`calcPensionIncome()` 速算表・65 歳判定）+ 雑（業務 + その他）+ 総合譲渡一時（`compTransferOnetime`・第一表⑪欄方式）+（総合課税モード時のみ配当）
+- 事業・不動産・雑（業務/その他）・総合譲渡一時は**所得金額の直接入力**（申告書「所得金額等」欄と同値）
+- 公的年金等速算表（令和2年分以後・他所得1,000万以下の区分）: 65歳未満 収入≤60万→0 / ≤130万→収入−60万、65歳以上 ≤110万→0 / ≤330万→収入−110万、以降共通 ≤410万→×0.75−27.5万 / ≤770万→×0.85−68.5万 / ≤1,000万→×0.95−145.5万 / 超→収入−195.5万
+- ※給与所得控除の同じテーブルが `estimateSimpleMode()` にも複製されている。**両方を同時に更新すること。**
 
 ### 生命保険料控除（新制度・平成24年以降）
 
@@ -97,20 +102,33 @@ Phase 1 で有効化された実装（令和 7 年分以後の税制・住民税
 
 ### 所得税: 所得控除合計・課税所得・税率
 
-- 所得控除合計（所得税用） = 社会保険料 + 基礎控除 + lifeDedInc + 医療費控除 + 配偶者控除 + 扶養控除 + 障害者控除 + 地震保険料控除
+- 所得控除合計（所得税用） = 社会保険料 + 基礎控除 + lifeDedInc + 医療費控除 + 配偶者控除 + 扶養控除 + 障害者控除 + 地震保険料控除 + 小規模企業共済等掛金 + 寡婦(27万)/ひとり親(35万) + 勤労学生(27万) + 特定親族特別控除（金額入力）
 - 課税所得 = `floor(max(0, 総合課税所得 − 所得控除合計) / 1000) × 1000`（**1,000 円未満切捨て**）
 - 税率は課税所得の区分判定: ≤195万→5% / ≤330万→10% / ≤695万→20% / ≤900万→23% / ≤1,800万→33% / ≤4,000万→40% / それ超→45%
 
+### 人的控除の区分別テーブル（`PERSONAL_DED` 定数・変更禁止）
+
+| 区分 | 所得税 | 住民税 | 人的控除差（調整控除用） |
+|---|---|---|---|
+| 配偶者 一般 / 老人 | 38万 / 48万 | 33万 / 38万 | 5万 / 10万 |
+| 扶養 一般 / 特定 / 老人 / 同居老親 | 38万 / 63万 / 48万 / 58万 | 33万 / 45万 / 38万 / 45万 | 5万 / 18万 / 10万 / 13万 |
+| 障害者 一般 / 特別 / 同居特別 | 27万 / 40万 / 75万 | 26万 / 30万 / 53万 | 1万 / 10万 / 22万 |
+| 寡婦 / ひとり親 | 27万 / 35万 | 26万 / 30万 | 1万 / 5万 |
+| 勤労学生 | 27万 | 26万 | 1万 |
+
+- **exact/近似の切替**: 区分別人数（`spouseType`, `dep*`, `dis*`）から計算した期待金額と金額欄（`spouseDeduction` 等）が一致していれば上表で精密計算。金額欄が手動編集され不一致なら近似（住民税額=所得税額・人的控除差は基礎5万+配偶者5万のみ）にフォールバック
+- `onPersonalCountChange()` が人数 → 金額欄への自動反映を担う。`estimateSimpleMode()` はかんたんモードの人数を詳細モードの人数欄にも同期する（精密計算を効かせるため）
+- 特定親族特別控除: 住民税側は `min(45万, 入力額)`。**調整控除の人的控除差には含めない**
+
 ### 住民税所得割（区/都分計・実務丸め）
 
-- 所得控除合計（住民税用） = 社会保険料 + `min(430,000, 基礎控除)` + lifeDedRes + 医療費控除 + `max(0, 配偶者控除 − 5万)` + 扶養控除 + 障害者控除 + 地震保険料控除/2
-  （扶養・障害者の所得税/住民税差は Phase 2 の区分別人数入力で精緻化予定の近似）
+- 所得控除合計（住民税用） = 社会保険料 + `min(430,000, 基礎控除)` + lifeDedRes + 医療費控除 + 配偶者・扶養・障害者（上表の住民税額 or 近似） + 地震保険料控除/2 + 小規模企業共済等掛金 + 寡婦/ひとり親/勤労学生（住民税額） + `min(45万, 特定親族特別控除)`
 - 課税標準は**各区分とも 1,000 円未満切捨て**（`floor1000`）: 総合分・分離配当（分離モード時）・株式譲渡・不動産短期/長期
 - 税額控除前所得割額（通知書④対応）:
   - 市区町村民税 `cityTax` = 総合×6% + (配当+株譲渡)×3% + 不動産短期×5.4% + 長期×3%
   - 都道府県民税 `prefTax` = 総合×4% + (配当+株譲渡)×2% + 不動産短期×3.6% + 長期×2%
   - `totalResidentTax = cityTax + prefTax`（`resResidentTaxYear` に表示。**税額控除前**の値）
-- **調整控除** `adjustCredit`: 人的控除差 = 基礎控除>0 なら 5 万 + 配偶者控除>0 なら 5 万（近似）。総合課税標準 ≤200 万は `min(差, 課税標準)×5%`、>200 万は `max((差 −(課税標準−200万))×5%, 2,500)`。人的控除差 0（基礎控除 0 = 合計所得 2,500 万超相当）なら 0。
+- **調整控除** `adjustCredit`: 人的控除差 = 基礎控除5万（基礎控除>0 時）+ 上表の区分別差額の合計（exact 時）または配偶者5万のみ（近似時）+ 寡婦/ひとり親/勤労学生の差。総合課税標準 ≤200 万は `min(差, 課税標準)×5%`、>200 万は `max((差 −(課税標準−200万))×5%, 2,500)`。人的控除差 0 なら 0。`resAdjustCredit` に表示。
 
 ### ふるさと納税限度額
 
@@ -140,21 +158,21 @@ Phase 1 で有効化された実装（令和 7 年分以後の税制・住民税
 | 適用所得税率 | 10 % |
 | 住民税所得割額（年・税額控除前） | 238,000 円（区 142,800 + 都 95,200） |
 | 住民税（月額目安） | 19,833 円 |
-| 調整控除（内部値） | 2,500 円 |
+| 総所得金額（総合課税分・resTotalIncome） | 3,560,000 円 |
+| 調整控除（resAdjustCredit） | 2,500 円 |
 | **寄付金限度額（目安）** | **61,029 円**（内部値 ≈ 61,029.954） |
 
 - 履歴: v1.4 エンジンの旧基準値は 61,656 円（調整控除なし・丸めなし）。61,029 円との差は仕様変更によるもので回帰バグではない。
 - `calculate()`・各テーブル・限度額式に触れた後は、コミット前に必ず再検証する（簡易 Python チェック可）。
 - 実データ受け入れテスト: `docs/private/検証データ_令和7年分.md`（**非公開・コミット禁止**）の期待値（通知書④ 1,350,800 円・特例控除 266,897 円・真の限度額 480,910 円等）を Phase 1〜4 の各コミット前に再検証する。
 
-## v2.0 残り実装予定（Phase 2 以降・承認済み 2026-08-02）
+## v2.0 残り実装予定（Phase 3 以降・承認済み 2026-08-02）
 
 詳細は `docs/開発計画書_v2.0.md`。
 
-- Phase 2: 折りたたみ入力 UI・新設所得区分（事業〔営業等/農業〕・利子・雑〔公的年金等（速算表・65 歳判定）/業務/その他〕・総合譲渡一時〔第一表⑪欄の 1 欄方式〕は所得金額の直接入力）・新設控除（小規模企業共済等掛金・寡婦/ひとり親・勤労学生・特定親族特別控除。雑損控除は対象外と UI 明示）・区分別人数入力による調整控除と住民税人的控除の精緻化・`estimateSimpleMode()` ゼロクリアリスト更新
-- Phase 3: 住民税通知書ギャップ評価（OCR 拡張 + ④基準の突合 + 真の限度額逆算 + 手入力）
-- Phase 4: 還付額予測 + 確定申告ギャップ評価（type='shinkoku'・個人番号は読み取らない）
-- Phase 5: AI 解説（api/explain.py・数値のみ厳密スキーマ）
+- Phase 3: 住民税通知書ギャップ評価（OCR 拡張 + ④基準の突合 + 真の限度額逆算 + 手入力。プライバシーポリシー更新を同一コミットで）
+- Phase 4: 還付額予測 + 確定申告ギャップ評価（type='shinkoku'・個人番号は読み取らない。プライバシーポリシー更新を同一コミットで）
+- Phase 5: AI 解説（api/explain.py・数値のみ厳密スキーマ・サーバー側プロンプト組み立て・maxOutputTokens 制限・独立レート制限）
 - 政令市対応（市 8%/県 2%・按分 4/5・1/5）は v2.1 送り
 
 ## 解説の同期ルール（計算過程の可視化）
