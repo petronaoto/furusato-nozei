@@ -508,24 +508,25 @@
         <div class="wf-box">
             <div class="wf-label">STEP 1: 所得金額の算出</div>
             <p><strong>給与所得 = 支払金額 － 給与所得控除</strong></p>
-            <p>給与所得控除は、収入に応じて55万円から最大195万円まで段階的に計算されます。</p>
+            <p>給与所得控除は、令和7年分以後の税制に基づき、最低保障65万円（給与収入190万円以下は一律65万円）から最大195万円（収入850万円超）まで段階的に計算されます。</p>
         </div>
 
         <div class="wf-box">
             <div class="wf-label">STEP 2: 所得控除の適用</div>
-            <p><strong>課税所得 = 所得金額 － 所得控除合計</strong></p>
-            <p>所得控除には、社会保険料、基礎控除（本アプリで編集可）、医療費控除、そして自動計算された生命保険料控除が含まれます。</p>
+            <p><strong>課税所得 = 所得金額 － 所得控除合計</strong>（1,000円未満切り捨て）</p>
+            <p>所得控除には、社会保険料、基礎控除（本アプリで編集可）、医療費控除、そして自動計算された生命保険料控除が含まれます。所得税と住民税では控除額が異なるため（基礎控除は住民税では上限43万円、生命保険料控除は住民税専用の計算式、地震保険料控除は住民税では2分の1、配偶者控除は住民税では5万円少ない等）、本アプリは<strong>所得税用と住民税用の控除合計を別々に集計</strong>しています。※扶養控除・障害者控除の所得税・住民税差は今後のアップデートで人数入力とあわせて精緻化予定です。</p>
         </div>
 
         <div class="wf-box">
             <div class="wf-label">STEP 3: 生命保険料控除のロジック</div>
-            <p>平成24年以降の「新制度」に基づき、各区分（一般・介護・年金）で最大4万円、合計で所得税12万円・住民税7万円を上限として控除額を算出します。</p>
+            <p>平成24年以降の「新制度」に基づき、所得税は各区分（一般・介護・年金）最大4万円・合計12万円、住民税は各区分最大2.8万円・合計7万円を上限として控除額を算出します。所得税用の控除額は課税所得の計算に、住民税用の控除額は住民税の課税標準の計算に、それぞれ使用します。</p>
         </div>
 
         <div class="wf-box">
             <div class="wf-label">STEP 4: ふるさと納税限度額の算定</div>
-            <p>実質自己負担2,000円で済む上限額は、住民税所得割額の20%（特例分上限）をベースに、以下の数式で逆算しています。</p>
-            <p class="formula">上限額 = (住民税所得割額 × 20%) / (100% - 10% - 所得税率 × 1.021) + 2000</p>
+            <p>住民税所得割は、課税標準（1,000円未満切り捨て）に市区町村民税6%・都道府県民税4%（合計10%）を適用して算出します（申告分離課税分は株式等5%・不動産短期譲渡9%・長期譲渡5%を加算）。ここから<strong>調整控除</strong>（所得税と住民税の人的控除差に基づく税額控除。多くの場合2,500円）を差し引いた「調整控除後の所得割額」の20%が、ふるさと納税特例分の上限です。実質自己負担2,000円で済む上限額は、以下の数式で逆算しています。</p>
+            <p class="formula">上限額 = (調整控除後の住民税所得割額 × 20%) / (100% - 10% - 所得税率 × 1.021) + 2000</p>
+            <p>寄付額を入力した場合の住民税控除（基本分10%・特例分）は、市区町村民税5分の3・都道府県民税5分の2に按分し、それぞれ1円未満を切り上げて合算します（住民税決定通知書と同じ端数処理）。</p>
         </div>
 
         <div class="wf-box">
@@ -546,7 +547,7 @@
 
         <div class="wf-box">
             <div class="wf-label">STEP 7: 桁の丸め方</div>
-            <p>本アプリは、途中計算を小数のまま保持し、<strong>画面表示の直前にのみ小数を切り捨て（3桁カンマ区切り）</strong>ています。実際の住民税実務で行われる「課税所得1,000円未満切り捨て」「税額100円未満切り捨て」等の段階的な丸めは実装していないため、自治体の確定額と数百〜数千円程度ずれる場合があります。</p>
+            <p>本アプリは、税務実務と同じ段階的な丸めを採用しています：<strong>①課税所得・住民税の課税標準は1,000円未満切り捨て ②ふるさと納税の住民税控除（基本分・特例分）は市区町村民税・都道府県民税それぞれで1円未満切り上げ ③画面表示の直前に小数を切り捨て（3桁カンマ区切り）</strong>。なお、表示している「住民税所得割額（年）」は税額控除を差し引く<strong>前</strong>の額（住民税決定通知書の「税額控除前所得割額④」に対応）です。通知書の「所得割額⑥」は税額控除適用後に100円未満を切り捨てた額のため、⑥と直接比較する場合は差が出ます。</p>
         </div>
 
         <div class="wf-box">
@@ -696,9 +697,11 @@
         const lifeDedInc = Math.min(120000, calcLifeInsDeduction(getNum('newLifeIns'), false) + calcLifeInsDeduction(getNum('careMedIns'), false) + calcLifeInsDeduction(getNum('newAnnuityIns'), false));
         const lifeDedRes = Math.min(70000, calcLifeInsDeduction(getNum('newLifeIns'), true) + calcLifeInsDeduction(getNum('careMedIns'), true) + calcLifeInsDeduction(getNum('newAnnuityIns'), true));
 
+        // ===== 計算エンジン v2.0（令和7年分以後の税制・住民税実務丸め対応）=====
+
+        // 給与所得控除（令和7年分以後：最低保障65万円。収入190万円以下は一律65万円）
         let salaryDeduction = 0;
-        if(income <= 1625000) salaryDeduction = 550000;
-        else if(income <= 1800000) salaryDeduction = income * 0.4 - 100000;
+        if(income <= 1900000) salaryDeduction = 650000;
         else if(income <= 3600000) salaryDeduction = income * 0.3 + 80000;
         else if(income <= 6600000) salaryDeduction = income * 0.2 + 440000;
         else if(income <= 8500000) salaryDeduction = income * 0.1 + 1100000;
@@ -708,9 +711,10 @@
         let salaryIncome = Math.max(0, income - salaryDeduction);
         let sogoIncome = salaryIncome + realEstateRental + (mode === 'sogo' ? dividend : 0);
 
-        // 所得控除額合計
+        // 所得控除額合計（所得税用）
         let totalDeductionInc = socialIns + basicDed + lifeDedInc + medical + spouseDed + dependentDed + disabilityDed + earthquakeIns;
-        let taxableInc = Math.max(0, sogoIncome - totalDeductionInc);
+        // 課税所得（所得税・1,000円未満切捨て）
+        let taxableInc = Math.floor(Math.max(0, sogoIncome - totalDeductionInc) / 1000) * 1000;
 
         let taxRate = 0;
         if(taxableInc <= 1950000) taxRate = 0.05;
@@ -721,32 +725,57 @@
         else if(taxableInc <= 40000000) taxRate = 0.40;
         else taxRate = 0.45;
 
-        // 住民税計算（分離課税の税率を精緻化：短期譲渡9%、長期譲渡5%等）
-        // ※所得税と住民税の人的控除差額は簡易的に調整
-        let residentDeductionDiff = (basicDed - Math.min(430000, basicDed)) + (earthquakeIns / 2) + 50000 * (spouseDed > 0 ? 1 : 0);
-        let totalDeductionRes = Math.max(0, totalDeductionInc - residentDeductionDiff);
+        // ===== 住民税所得割（市区町村民税6%＋都道府県民税4%に分計・実務丸め）=====
+        // 所得控除合計（住民税用）: 生命保険料控除は住民税式(lifeDedRes)・基礎控除は上限43万円・
+        // 地震保険料は所得税控除額の1/2。配偶者控除は5万円差で減額、扶養・障害者控除は
+        // 所得税額をそのまま使用（人的控除差の精緻化は区分別人数入力とあわせて Phase 2 で実施）
+        let totalDeductionRes = socialIns + Math.min(430000, basicDed) + lifeDedRes + medical
+                              + Math.max(0, spouseDed - (spouseDed > 0 ? 50000 : 0))
+                              + dependentDed + disabilityDed + (earthquakeIns / 2);
 
-        let residentTaxSogo = Math.max(0, sogoIncome - totalDeductionRes) * 0.10;
-        let residentTaxSep = (mode === 'bunri' ? dividend * 0.05 : 0)
-                             + capitalGain * 0.05
-                             + realEstateShort * 0.09   // 短期譲渡の住民税率
-                             + realEstateLong * 0.05;   // 長期譲渡の住民税率
+        // 課税標準（各区分とも1,000円未満切捨て）
+        const floor1000 = (n) => Math.floor(Math.max(0, n) / 1000) * 1000;
+        let resStdSogo = floor1000(sogoIncome - totalDeductionRes);
+        let resStdDividend = (mode === 'bunri' ? floor1000(dividend) : 0);
+        let resStdCapGain = floor1000(capitalGain);
+        let resStdReShort = floor1000(realEstateShort);   // 短期譲渡の住民税率 9%（市5.4%・県3.6%）
+        let resStdReLong = floor1000(realEstateLong);     // 長期譲渡の住民税率 5%（市3%・県2%）
 
-        let totalResidentTax = residentTaxSogo + residentTaxSep;
+        // 税額控除前所得割額（住民税通知書の④に対応。市区町村民税・都道府県民税に分計）
+        let cityTax = resStdSogo * 0.06 + (resStdDividend + resStdCapGain) * 0.03 + resStdReShort * 0.054 + resStdReLong * 0.03;
+        let prefTax = resStdSogo * 0.04 + (resStdDividend + resStdCapGain) * 0.02 + resStdReShort * 0.036 + resStdReLong * 0.02;
+        let totalResidentTax = cityTax + prefTax;
 
-        // 住宅ローン控除は実際の税額を減らしますが、ふるさと納税の特例分上限枠のベースとなる「所得割額」には影響しないため、totalResidentTaxをそのまま使います。
-        let limit = (totalResidentTax * 0.2) / (1 - 0.1 - taxRate * 1.021) + 2000;
+        // 調整控除（税額控除・最低2,500円）。人的控除差は「基礎控除5万円＋配偶者控除適用時5万円」の
+        // 近似（Phase 2 で区分別人数入力により精緻化）。基礎控除0円（合計所得2,500万円超相当）は適用なし
+        let personalDiff = (basicDed > 0 ? 50000 : 0) + (spouseDed > 0 ? 50000 : 0);
+        let adjustCredit = 0;
+        if (personalDiff > 0 && resStdSogo > 0) {
+            if (resStdSogo <= 2000000) {
+                adjustCredit = Math.min(personalDiff, resStdSogo) * 0.05;
+            } else {
+                adjustCredit = Math.max((personalDiff - (resStdSogo - 2000000)) * 0.05, 2500);
+            }
+        }
+
+        // ふるさと納税特例分の上限ベース＝「調整控除後」の所得割額。
+        // 住宅ローン控除は実際の税額を減らしますが、特例分上限枠のベースとなる「所得割額」には影響しないため差し引きません。
+        let kifuLimitBase = Math.max(0, totalResidentTax - adjustCredit);
+        let limit = (kifuLimitBase * 0.2) / (1 - 0.1 - taxRate * 1.021) + 2000;
 
         // 入力された寄付額に基づく控除額の計算と警告処理
+        // 住民税分は市区町村3/5・都道府県2/5に按分し、それぞれ1円未満切上げ（通知書と同じ丸め）。
+        // 切上げは浮動小数点誤差による1円ズレを防ぐため整数演算で行う（特例係数 = (90% − 税率×1.021) を 1/100000 単位で保持）
         let eligibleDonation = Math.max(0, donation - 2000);
         let donIncomeTax = eligibleDonation * taxRate * 1.021;
-        let donResBasic = eligibleDonation * 0.10;
-        let actualDonResSpecial = eligibleDonation * (1 - 0.10 - taxRate * 1.021);
+        let donResBasic = Math.ceil(eligibleDonation * 6 / 100) + Math.ceil(eligibleDonation * 4 / 100);
+        const tokureiNum = 90000 - Math.round(taxRate * 100) * 1021;
+        let actualDonResSpecial = Math.ceil(eligibleDonation * tokureiNum * 3 / 500000) + Math.ceil(eligibleDonation * tokureiNum * 2 / 500000);
         let donResSpecial = actualDonResSpecial;
 
         const warningDiv = document.getElementById('warningMessage');
-        if(actualDonResSpecial > totalResidentTax * 0.2) {
-            donResSpecial = totalResidentTax * 0.2; // 限度額の枠で打ち切り
+        if(actualDonResSpecial > kifuLimitBase * 0.2) {
+            donResSpecial = kifuLimitBase * 0.2; // 限度額の枠で打ち切り
             if(donation > 2000) {
                 warningDiv.style.display = 'block'; // 警告表示
             }
@@ -823,8 +852,7 @@
 
         // 給与所得（＝合計所得金額。簡易モードは給与のみ前提）
         let sd = 0;
-        if(income <= 1625000) sd = 550000;
-        else if(income <= 1800000) sd = income * 0.4 - 100000;
+        if(income <= 1900000) sd = 650000;
         else if(income <= 3600000) sd = income * 0.3 + 80000;
         else if(income <= 6600000) sd = income * 0.2 + 440000;
         else if(income <= 8500000) sd = income * 0.1 + 1100000;
@@ -1019,7 +1047,7 @@
             '<tr><td style="padding:6px 2px;border-bottom:1px solid #e2e8f0;">差額</td><td style="text-align:right;font-weight:700;border-bottom:1px solid #e2e8f0;">' + (diff >= 0 ? '+' : '') + diff.toLocaleString() + ' 円</td></tr>' +
             kintou +
             '</table>' +
-            '<p style="font-size:12px;color:#64748b;margin-top:10px;">差が生じる主な要因：自治体独自の税率、調整控除、端数処理（課税所得1,000円未満・税額100円未満の切り捨て等）、本アプリ未対応の控除など。</p>';
+            '<p style="font-size:12px;color:#64748b;margin-top:10px;">差が生じる主な要因：通知書の「所得割額」欄が税額控除後の額（調整控除・寄附金控除等の適用後、100円未満切り捨て）である場合（本アプリの表示は税額控除前④相当）、通知書が前年所得ベースであることによる年度ズレ、自治体独自の税率、本アプリ未対応の控除など。</p>';
     }
 
     function sendEmail() {
