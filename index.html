@@ -291,6 +291,7 @@
 <div class="container">
     <div class="tabs">
         <button class="tab-button active" onclick="openTab(event, 'sim')">限度額シミュレーション</button>
+        <button class="tab-button" onclick="openTab(event, 'review')">申告後の振り返り</button>
         <button class="tab-button" onclick="openTab(event, 'explain')">解説</button>
         <button class="tab-button" onclick="openTab(event, 'terms')">本サイトのご利用について</button>
         <button class="tab-button" onclick="openTab(event, 'privacy')">プライバシーポリシー</button>
@@ -598,22 +599,61 @@
                 <div class="result-row"><span>住民税控除（基本分）</span><span id="resDonationResBasic">0 円</span></div>
                 <div class="result-row"><span>住民税控除（特例分）</span><span id="resDonationResSpecial">0 円</span></div>
 
-                <!-- 住民税通知書 照合 -->
-                <div class="verify-card">
-                    <h4>🔍 住民税通知書で照合</h4>
-                    <p>住民税の決定通知書（特別徴収税額の通知書など）を読み取り（画像／PDF対応）、上の「住民税所得割額（年）」と一致するか確認します。</p>
-                    <div class="ocr-actions">
-                        <label class="btn btn-accent btn-sm">📷 撮影
-                            <input type="file" accept="image/*" capture="environment" hidden onchange="handleOcrFile(event,'juminzei')">
-                        </label>
-                        <label class="btn btn-ghost btn-sm">📁 アップロード
-                            <input type="file" accept="image/*,application/pdf,.pdf" hidden onchange="handleOcrFile(event,'juminzei')">
-                        </label>
-                    </div>
-                    <div id="verifyStatus" class="status"></div>
-                    <div id="verifyResult"></div>
-                </div>
+                <!-- 住民税通知書との突合は「申告後の振り返り」タブへ移設（v2.0 Phase 3） -->
+                <p class="note" style="margin-top:16px;">住民税通知書・確定申告結果との答え合わせは、上部の「<strong>申告後の振り返り</strong>」タブで行えます。</p>
             </div>
+        </div>
+    </div>
+
+    <div id="review" class="tab-content">
+        <h2>申告後の振り返り（ギャップ評価）</h2>
+        <p class="lead">住民税通知書や確定申告の実績とシミュレーション結果を突き合わせ、「限度額にどれくらい近かったか」を答え合わせします。</p>
+        <p class="note">先に「限度額シミュレーション」タブで<strong>寄付した年の収入・控除・寄付額</strong>を入力してください。振り返りはその入力内容（シミュレーション結果）と比較します。住民税通知書は寄付した年の翌年6月頃に届き、前年の所得に対する課税が記載されています。</p>
+
+        <div class="card">
+            <h3><span class="sec-icon">🔍</span>住民税通知書との突合</h3>
+            <p class="note">特別徴収税額の決定通知書（納税義務者用）等の画像／PDFを読み取るか、下のフォームに手入力してください。読み取り結果は必ず原本とご確認ください。画像はAI解析にのみ使用され保存しません。</p>
+            <div class="ocr-actions" style="margin-bottom:12px;">
+                <label class="btn btn-accent btn-sm">📷 撮影
+                    <input type="file" accept="image/*" capture="environment" hidden onchange="handleOcrFile(event,'juminzei')">
+                </label>
+                <label class="btn btn-ghost btn-sm">📁 アップロード
+                    <input type="file" accept="image/*,application/pdf,.pdf" hidden onchange="handleOcrFile(event,'juminzei')">
+                </label>
+            </div>
+            <div id="verifyStatus" class="status"></div>
+            <details class="cat" id="catNoticeForm" open>
+                <summary>通知書の値（読み取り結果の確認・手入力）</summary>
+                <div class="cat-body">
+                    <div class="row2">
+                        <div class="form-group"><label>税額控除前所得割額④（市区町村民税）
+                            <span class="hint" tabindex="0" data-tip="「税額控除前所得割額④」の市区町村民税（特別区民税・市民税）欄の金額。税額控除後の「所得割額⑥」と間違えないよう注意してください。">ⓘ</span></label><input type="text" inputmode="numeric" id="noticeCityTax4" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                        <div class="form-group"><label>税額控除前所得割額④（都道府県民税）</label><input type="text" inputmode="numeric" id="noticePrefTax4" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                    </div>
+                    <div class="row2">
+                        <div class="form-group"><label>調整控除額（区＋都の合計）
+                            <span class="hint" tabindex="0" data-tip="摘要欄などに記載されています（多くの場合2,500円）。不明な場合は0のままで構いません。シミュレーション側の調整控除で代用します。">ⓘ</span></label><input type="text" inputmode="numeric" id="noticeAdjustCredit" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                        <div class="form-group"><label>ふるさと特例控除額（摘要欄）</label><input type="text" inputmode="numeric" id="noticeTokurei" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                    </div>
+                    <div class="row2">
+                        <div class="form-group"><label>寄附金税額控除（市区町村民税）</label><input type="text" inputmode="numeric" id="noticeKifuCity" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                        <div class="form-group"><label>寄附金税額控除（都道府県民税）</label><input type="text" inputmode="numeric" id="noticeKifuPref" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                    </div>
+                    <div class="row2">
+                        <div class="form-group"><label>均等割額（参考）</label><input type="text" inputmode="numeric" id="noticeKintou" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                        <div class="form-group"><label>森林環境税額（参考）</label><input type="text" inputmode="numeric" id="noticeForest" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                    </div>
+                    <div class="form-group"><label>この年に実際に寄付した合計額
+                        <span class="hint" tabindex="0" data-tip="通知書の対象年（前年）に行ったふるさと納税の合計額。空欄（0）の場合はシミュレーションの寄付額入力を使用します。">ⓘ</span></label><input type="text" inputmode="numeric" id="noticeDonationActual" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                </div>
+            </details>
+            <button class="btn btn-block" onclick="evaluateJuminzei()">突合・振り返りを実行</button>
+            <div id="verifyResult" style="margin-top:14px;"></div>
+        </div>
+
+        <div class="card">
+            <h3><span class="sec-icon">🧾</span>確定申告結果との突合（還付額の答え合わせ）</h3>
+            <p class="note">確定申告書のアップロード／手入力による所得税側の答え合わせ（還付額予測を含む）は、次のアップデートで追加予定です。</p>
         </div>
     </div>
 
@@ -668,8 +708,16 @@
         </div>
 
         <div class="wf-box">
-            <div class="wf-label">STEP 8: 画像認識（AI）による自動入力・照合</div>
-            <p>源泉徴収票・住民税通知書の読み取りは、Google の生成AI（Gemini API：<code>gemini-2.5-flash-lite</code>）による画像認識を用いた<strong>補助機能</strong>です。読み取り結果は必ず原本とご確認ください。仕組みと個人情報の取り扱いは「プライバシーポリシー」をご覧ください。</p>
+            <div class="wf-label">STEP 8: 画像認識（AI）による自動入力・読み取り</div>
+            <p>源泉徴収票・住民税通知書の読み取りは、Google の生成AI（Gemini API：<code>gemini-2.5-flash-lite</code>）による画像認識を用いた<strong>補助機能</strong>です。読み取り結果は必ず原本とご確認ください。読み取るのは税額等の金額のみで、氏名・住所・個人番号は読み取らないようAIに明示的に指示しています。仕組みと個人情報の取り扱いは「プライバシーポリシー」をご覧ください。</p>
+        </div>
+
+        <div class="wf-box">
+            <div class="wf-label">STEP 9: 申告後の振り返り（住民税通知書との突合）</div>
+            <p>「申告後の振り返り」タブでは、住民税決定通知書の<strong>税額控除前所得割額④</strong>（市区町村民税＋都道府県民税）と本アプリの理論値を突合します（差±100円以内＝一致、±1,000円以内＝ほぼ一致）。通知書の「所得割額⑥」は調整控除・寄附金控除等の税額控除を差し引いた後に100円未満を切り捨てた額のため、比較には④を使います。</p>
+            <p>ふるさと納税の振り返りは、<strong>特例控除の上限 ＝（④の合計 − 調整控除）× 20%</strong> を通知書の値から復元し、摘要欄の「ふるさと特例控除額」と比較します。特例控除が上限に達していなければ限度内で、</p>
+            <p class="formula">真の寄付限度額 = 上限 ÷ (100% − 10% − 所得税率 × 1.021) + 2,000円</p>
+            <p>を逆算して「あといくら寄付できたか」を表示します。特例控除が上限で打ち切られている場合は、超過寄付額と自己負担の増加目安（超過分 × 特例割合）を表示します。均等割・森林環境税は所得割ではないため、限度額の計算には関係しません。</p>
         </div>
 
         <h3>参照元</h3>
@@ -695,7 +743,7 @@
         </ul>
 
         <h3>3. AIによる画像認識機能について</h3>
-        <p>源泉徴収票の自動入力および住民税通知書の照合は、AIによる画像認識を用いた<strong>補助機能</strong>です。読み取りには誤りが含まれる可能性があるため、反映された数値は必ず原本（源泉徴収票・通知書）とご確認のうえご利用ください。読み取り結果に基づく判断について、管理者は責任を負いません。</p>
+        <p>源泉徴収票の自動入力および住民税通知書の読み取り（「申告後の振り返り」タブ）は、AIによる画像認識を用いた<strong>補助機能</strong>です。読み取りには誤りが含まれる可能性があるため、反映された数値は必ず原本（源泉徴収票・通知書）とご確認のうえご利用ください。読み取り結果や振り返りの表示（限度額の余裕・超過の推定を含む）に基づく判断について、管理者は責任を負いません。</p>
 
         <h3>4. 免責事項</h3>
         <p>管理者は、本サイトの利用によって生じたいかなる損害（直接的・間接的を問わず）についても、一切の責任を負いません。正確な税額計算や確定申告については、必ず所轄の税務署または税理士にご相談ください。</p>
@@ -710,10 +758,11 @@
         <p>「シミュレーション」機能で入力される数値（年収、控除額等）は、<strong>すべて利用者のブラウザ上で処理</strong>され、外部サーバーに送信または保存されることはありません。この点は本サイトの基本設計です。</p>
 
         <h3>2. AI画像認識機能における画像の取り扱い（重要）</h3>
-        <p>「源泉徴収票から自動入力」および「住民税通知書で照合」機能を利用する場合に限り、<strong>撮影・アップロードされた画像は、文字認識（OCR）処理のためにサーバーを経由し、Google の生成AIサービス（Gemini API：モデル <code>gemini-2.5-flash-lite</code>）による画像解析に送信されます。</strong></p>
+        <p>「源泉徴収票から自動入力」および「申告後の振り返り」（住民税通知書の読み取り）機能を利用する場合に限り、<strong>撮影・アップロードされた画像は、文字認識（OCR）処理のためにサーバーを経由し、Google の生成AIサービス（Gemini API：モデル <code>gemini-2.5-flash-lite</code>）による画像解析に送信されます。</strong></p>
         <ul>
             <li>画像は解析処理にのみ使用し、本サイトのサーバーに保存しません。</li>
             <li>送信されるのは画像と読み取りに必要な情報のみで、氏名等をURL・クエリ文字列に含めません。</li>
+            <li>AIに対しては税額等の<strong>金額のみ</strong>を読み取り、氏名・住所・宛名番号・個人番号などの個人情報を読み取らない・出力しないよう明示的に指示しています。</li>
             <li>解析結果（数値）は利用者のブラウザに返され、反映するかどうかは利用者が確認のうえ判断します。</li>
             <li>このAI機能は任意です。利用しない場合、画像が送信されることはありません（数値の手入力のみで全機能をご利用いただけます）。</li>
         </ul>
@@ -1032,6 +1081,9 @@
 
         // 折りたたみカテゴリの見出しサマリを更新（表示のみ）
         updateCatSummaries();
+
+        // 「申告後の振り返り」タブ用に主要値を保持
+        lastCalc = { totalResidentTax, cityTax, prefTax, adjustCredit, taxRate, limit, kifuLimitBase, donation };
     }
 
     /* ===== 入力モード（かんたん / 詳細）===== */
@@ -1139,6 +1191,7 @@
 
     /* ===== AI 画像認識（OCR）===== */
     let ocrPending = null; // 反映待ちの読み取り結果
+    let lastCalc = null;   // 直近の calculate() の主要値（「申告後の振り返り」タブが表示文字列に依存せず参照する）
 
     function showStatus(elId, type, html) {
         const el = document.getElementById(elId);
@@ -1210,12 +1263,12 @@
             if (!resp.ok) {
                 throw new Error(data.error || ('サーバーエラー（' + resp.status + '）'));
             }
+            // 解析中スピナーを消してから結果を表示（成功/失敗メッセージは show* 側が statusId に書くため、後から消さない）
+            hideStatus(statusId);
             if (type === 'juminzei') {
                 showJuminzeiResult(data.fields || {});
-                hideStatus(statusId);
             } else {
                 showOcrPreview(data.fields || {});
-                hideStatus(statusId);
             }
         } catch (err) {
             showStatus(statusId, 'error',
@@ -1269,32 +1322,167 @@
         ocrPending = null;
     }
 
-    // 住民税通知書 照合
+    /* ===== 申告後の振り返り（住民税通知書との突合）===== */
+    // OCR の JSON キー → フォーム入力欄の対応（api/ocr.py の JUMINZEI_PROMPT のキーと厳密一致が必要）
+    const JUMINZEI_MAP = [
+        { key: '市区町村民税税額控除前所得割額', id: 'noticeCityTax4' },
+        { key: '都道府県民税税額控除前所得割額', id: 'noticePrefTax4' },
+        { key: '調整控除額',                     id: 'noticeAdjustCredit' },
+        { key: 'ふるさと特例控除額',             id: 'noticeTokurei' },
+        { key: '寄附金税額控除市区町村',         id: 'noticeKifuCity' },
+        { key: '寄附金税額控除都道府県',         id: 'noticeKifuPref' },
+        { key: '均等割額',                       id: 'noticeKintou' },
+        { key: '森林環境税額',                   id: 'noticeForest' }
+    ];
+
+    // 住民税通知書 OCR → フォームに反映（ユーザーが確認してから「突合・振り返りを実行」する2段階方式）
     function showJuminzeiResult(fields) {
-        const shotokuwari = Number(fields['所得割額'] || fields['所得割'] || 0);
-        // resResidentTaxYear は <span> のため innerText から数値を抽出（getNum は input 専用）
-        const simYear = Number((document.getElementById('resResidentTaxYear').innerText || '').replace(/[^0-9]/g, '')) || 0; // 表示中の住民税所得割（年）
-        const el = document.getElementById('verifyResult');
-        if (!shotokuwari) {
-            el.innerHTML = '<div class="status show error">通知書から所得割額を読み取れませんでした。鮮明な画像／PDFで再度お試しください。</div>';
+        let found = 0;
+        JUMINZEI_MAP.forEach(m => {
+            const v = fields[m.key];
+            if (v !== undefined && v !== null && v !== '' && !isNaN(Number(v))) { setField(m.id, Number(v)); found++; }
+        });
+        const form = document.getElementById('catNoticeForm');
+        if (form) form.open = true;
+        if (!found) {
+            showStatus('verifyStatus', 'error', '通知書から値を読み取れませんでした。鮮明な画像／PDFで再度お試しいただくか、下のフォームに手入力してください。');
             return;
         }
-        const diff = simYear - shotokuwari;
+        showStatus('verifyStatus', 'ok', found + ' 項目を読み取ってフォームに反映しました。原本と一致しているか確認のうえ「突合・振り返りを実行」を押してください。');
+    }
+
+    // 特例分の期待値（市区町村3/5・都道府県2/5の各1円未満切上げ・整数演算）— calculate() と同じ丸め
+    function expectedTokurei(elig, taxRate) {
+        const num = 90000 - Math.round(taxRate * 100) * 1021;
+        return Math.ceil(elig * num * 3 / 500000) + Math.ceil(elig * num * 2 / 500000);
+    }
+
+    function evaluateJuminzei() {
+        calculate(); // 最新入力でシミュレーション値を更新（lastCalc も更新される）
+        const fmt = (n) => Math.floor(n).toLocaleString();
+        const el = document.getElementById('verifyResult');
+        const row = (label, value, strong) =>
+            '<tr><td style="padding:6px 2px;border-bottom:1px solid #e2e8f0;">' + label +
+            '</td><td style="text-align:right;font-weight:' + (strong ? '800' : '700') + ';border-bottom:1px solid #e2e8f0;">' + value + '</td></tr>';
+
+        const c4 = getNum('noticeCityTax4'), p4 = getNum('noticePrefTax4');
+        if (c4 + p4 <= 0) {
+            el.innerHTML = '<div class="status show error">税額控除前所得割額④（市区町村民税・都道府県民税）を入力してください。OCR読み取りまたは通知書の④欄からの転記が必要です。</div>';
+            return;
+        }
+        if (c4 <= 0 || p4 <= 0) {
+            el.innerHTML = '<div class="status show error">税額控除前所得割額④は市区町村民税・都道府県民税の<strong>両方</strong>の入力が必要です。片方だけでは上限・限度額を大きく誤って評価してしまうため、通知書の両欄をご確認ください。</div>';
+            return;
+        }
+        const notice4 = c4 + p4;
+        const adjInput = getNum('noticeAdjustCredit');
+        const adj = adjInput > 0 ? adjInput : lastCalc.adjustCredit;
+        const adjNote = adjInput > 0 ? '通知書の値' : 'シミュレーション値で代用';
+        const tokurei = getNum('noticeTokurei');
+        const donationActual = getNum('noticeDonationActual') || lastCalc.donation;
+        const rate = lastCalc.taxRate;
+        const coef = 0.9 - rate * 1.021;
+
+        // 1) 所得割の突合（税額控除前④どうしの比較）
+        const sim4 = Math.floor(lastCalc.totalResidentTax);
+        const diff = sim4 - notice4;
         const absDiff = Math.abs(diff);
-        const pct = shotokuwari ? (absDiff / shotokuwari * 100) : 0;
-        const close = pct <= 5;
-        const kintou = fields['均等割額'] !== undefined ? ('<tr><td>均等割額（通知書）</td><td>' + Number(fields['均等割額']).toLocaleString() + ' 円</td></tr>') : '';
+        const judge = absDiff <= 100
+            ? ['ok', '✅ 一致しています（差 ' + fmt(absDiff) + ' 円）。シミュレーションは通知書を正しく再現できています。']
+            : absDiff <= 1000
+            ? ['ok', '✅ ほぼ一致しています（差 ' + fmt(absDiff) + ' 円）。入力のわずかな差の可能性があります。']
+            : ['info', 'ℹ️ 差があります（' + fmt(absDiff) + ' 円）。シミュレーションの入力が通知書の対象年（前年）の内容になっているかご確認ください。'];
+
+        // 2) 通知書ベースの真の特例控除上限と真の寄付限度額
+        const cap = Math.max(0, notice4 - adj) * 0.2;
+        const trueLimit = cap / coef + 2000;
+
+        // 3) 限度額の振り返り
+        //    分岐: 読み取り異常(tokurei>cap+2) / 上限に余裕(margin>=1) / ちょうど限度内(over<1) / 超過
+        //    「満額適用」と「打ち切り警告」は排他表示とする
+        const rateLabel = Math.round(rate * 100) + '%';
+        const limitLabel = '真の寄付限度額（④計と限界税率' + rateLabel + 'から逆算' + (absDiff > 1000 ? '・参考値' : '') + '）';
+        let lookbackRows = '';
+        let lookbackMsg = '';
+        if (tokurei > 0) {
+            const margin = cap - tokurei;
+            const hasDonation = donationActual > 2000;
+            const expTok = hasDonation ? expectedTokurei(donationActual - 2000, rate) : 0;
+            const tokMatches = hasDonation && Math.abs(expTok - tokurei) <= 2;
+            lookbackRows += row('ふるさと特例控除額（通知書）', fmt(tokurei) + ' 円');
+            lookbackRows += row('特例控除の上限（(④計−調整控除)×20%）', fmt(cap) + ' 円');
+
+            if (tokurei > cap + 2) {
+                lookbackMsg += '<p class="note">⚠️ 通知書のふるさと特例控除額が、④と調整控除から計算した上限を上回っています。読み取り誤り（④・調整控除・特例控除額のいずれか）の可能性が高いため、原本の値をご確認ください。</p>';
+            } else if (margin >= 1) {
+                // 上限に余裕あり＝限度内
+                const extraDonation = trueLimit - donationActual;
+                lookbackRows += row(limitLabel, fmt(trueLimit) + ' 円', true);
+                if (hasDonation) {
+                    lookbackRows += row('実際の寄付額', fmt(donationActual) + ' 円');
+                    if (tokMatches) {
+                        lookbackMsg += '<p class="note">通知書のふるさと特例控除額は、寄付額 ' + fmt(donationActual) + ' 円から計算した理論値（' + fmt(expTok) + ' 円）と一致しています。<strong>自己負担2,000円で寄付金控除が満額適用されています。</strong></p>';
+                    } else {
+                        lookbackMsg += '<p class="note">寄付額から計算した特例控除の理論値 ' + fmt(expTok) + ' 円と通知書の値に ' + fmt(Math.abs(expTok - tokurei)) + ' 円の差があります。ワンストップ特例と確定申告の併用、対象外の寄付、税率区分の違いなどが考えられます。</p>';
+                    }
+                    if (extraDonation >= 1) {
+                        lookbackRows += row('あと寄付できた額', '約 ' + fmt(extraDonation) + ' 円', true);
+                        lookbackMsg += '<p class="note">特例控除は上限に達しておらず（余裕 ' + fmt(margin) + ' 円）、<strong>あと約 ' + fmt(extraDonation) + ' 円寄付する余裕がありました</strong>。</p>';
+                    } else {
+                        lookbackMsg += '<p class="note">通知書上は特例控除に余裕がありますが、入力された寄付額が逆算した限度額以上になっています。寄付額の入力と通知書の値（④・調整控除・特例控除額）の整合をご確認ください。</p>';
+                    }
+                } else {
+                    lookbackMsg += '<p class="note">「この年に実際に寄付した合計額」を入力すると、「あと寄付できた額」まで表示できます。</p>';
+                }
+            } else if (!hasDonation) {
+                // 上限で打ち切りだが寄付額が不明
+                lookbackRows += row(limitLabel, fmt(trueLimit) + ' 円', true);
+                lookbackMsg += '<p class="note">特例控除が上限に達しています。「この年に実際に寄付した合計額」を入力すると、超過額と自己負担増加の推定まで表示できます。</p>';
+            } else {
+                const over = donationActual - trueLimit;
+                lookbackRows += row(limitLabel, fmt(trueLimit) + ' 円', true);
+                lookbackRows += row('実際の寄付額', fmt(donationActual) + ' 円');
+                if (over < 1) {
+                    // ちょうど限度額の範囲内（打ち切り警告は出さない）
+                    lookbackMsg += '<p class="note">✅ 寄付額はちょうど限度額の範囲内に収まっています。<strong>自己負担2,000円で寄付金控除が満額適用されています。</strong></p>';
+                } else {
+                    const extraCost = over * coef;
+                    lookbackRows += row('限度額の超過分', '約 ' + fmt(over) + ' 円', true);
+                    lookbackMsg += '<p class="note">⚠️ 特例控除が上限で打ち切られています。<strong>約 ' + fmt(over) + ' 円の超過</strong>により、自己負担が2,000円より約 ' + fmt(extraCost) + ' 円増えたと推定されます（超過分にも所得税控除・住民税基本分10%は適用されるため、全額が持ち出しになるわけではありません。ただし超過が極端に大きい場合は寄附金控除の法定上限により持ち出しがさらに増えることがあります）。</p>';
+                }
+            }
+        } else {
+            lookbackRows += row('特例控除の上限（(④計−調整控除)×20%）', fmt(cap) + ' 円');
+            lookbackRows += row(limitLabel, fmt(trueLimit) + ' 円', true);
+            lookbackMsg = '<p class="note">摘要欄の「ふるさと特例控除額」を入力すると、限度内かどうかの判定と「あといくら寄付できたか」まで表示できます。</p>';
+        }
+
+        // 4) 寄附金税額控除合計の参考検算
+        const kifu = getNum('noticeKifuCity') + getNum('noticeKifuPref');
+        let kifuRow = '';
+        if (kifu > 0 && donationActual > 2000) {
+            const elig = donationActual - 2000;
+            const expBasic = Math.ceil(elig * 6 / 100) + Math.ceil(elig * 4 / 100);
+            const expKifu = expBasic + (tokurei > 0 ? tokurei : expectedTokurei(elig, rate));
+            kifuRow = row('寄附金税額控除 計（通知書）', fmt(kifu) + ' 円') +
+                      row('同・理論値（基本分10%＋特例分）', fmt(expKifu) + ' 円' + (Math.abs(expKifu - kifu) <= 2 ? '（一致）' : '（差 ' + fmt(Math.abs(expKifu - kifu)) + ' 円）'));
+        }
+
+        const kintou = getNum('noticeKintou'), forest = getNum('noticeForest');
+        const refRow = (kintou > 0 ? row('均等割額（参考・限度額計算に無関係）', fmt(kintou) + ' 円') : '')
+                     + (forest > 0 ? row('森林環境税額（参考・限度額計算に無関係）', fmt(forest) + ' 円') : '');
+
         el.innerHTML =
-            '<div class="status show ' + (close ? 'ok' : 'info') + '">' +
-            (close ? '✅ ほぼ一致しています（差 ' + pct.toFixed(1) + '%）。' : 'ℹ️ 差があります（差 ' + pct.toFixed(1) + '%）。下記の要因をご確認ください。') +
-            '</div>' +
+            '<div class="status show ' + judge[0] + '">' + judge[1] + '</div>' +
             '<table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px;">' +
-            '<tr><td style="padding:6px 2px;border-bottom:1px solid #e2e8f0;">通知書の所得割額</td><td style="text-align:right;font-weight:700;border-bottom:1px solid #e2e8f0;">' + shotokuwari.toLocaleString() + ' 円</td></tr>' +
-            '<tr><td style="padding:6px 2px;border-bottom:1px solid #e2e8f0;">本アプリの所得割額</td><td style="text-align:right;font-weight:700;border-bottom:1px solid #e2e8f0;">' + simYear.toLocaleString() + ' 円</td></tr>' +
-            '<tr><td style="padding:6px 2px;border-bottom:1px solid #e2e8f0;">差額</td><td style="text-align:right;font-weight:700;border-bottom:1px solid #e2e8f0;">' + (diff >= 0 ? '+' : '') + diff.toLocaleString() + ' 円</td></tr>' +
-            kintou +
+            row('通知書④ 税額控除前所得割額 計', fmt(notice4) + ' 円（区 ' + fmt(c4) + ' ／ 都 ' + fmt(p4) + '）') +
+            row('シミュレーションの所得割額（税額控除前）', fmt(sim4) + ' 円') +
+            row('差額（シミュレーション − 通知書）', (diff >= 0 ? '+' : '') + fmt(diff) + ' 円') +
+            row('調整控除（' + adjNote + '）', fmt(adj) + ' 円') +
+            lookbackRows + kifuRow + refRow +
             '</table>' +
-            '<p style="font-size:12px;color:#64748b;margin-top:10px;">差が生じる主な要因：通知書の「所得割額」欄が税額控除後の額（調整控除・寄附金控除等の適用後、100円未満切り捨て）である場合（本アプリの表示は税額控除前④相当）、通知書が前年所得ベースであることによる年度ズレ、自治体独自の税率、本アプリ未対応の控除など。</p>';
+            lookbackMsg +
+            '<p style="font-size:12px;color:#64748b;margin-top:10px;">※真の限度額の逆算には、シミュレーション入力から求めた所得税の限界税率（' + Math.round(rate * 100) + '%）を使用しています。差が大きい場合の主な要因：シミュレーション入力と通知書対象年（前年）のズレ、自治体独自の税率・政令指定都市（本アプリは標準税率の通常市区町村のみ対応）、本アプリ未対応の控除。</p>';
     }
 
     function sendEmail() {
