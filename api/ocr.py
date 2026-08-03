@@ -98,6 +98,29 @@ JUMINZEI_PROMPT = (
     "JSON 以外の文章・説明・コードブロック記法は一切出力しないこと。"
 )
 
+# キー名はフロント（index.html の SHINKOKU_MAP）と厳密一致が必要。片側だけの変更禁止。
+SHINKOKU_PROMPT = (
+    "あなたは日本の『所得税及び復興特別所得税の確定申告書（第一表）』または申告内容確認票を読み取るアシスタントです。"
+    "画像またはPDFから以下の項目を読み取り、必ず JSON だけを出力してください。"
+    "値はカンマや円記号を除いた整数。見つからない・判読できない項目は null。"
+    "氏名・住所・電話番号・個人番号（マイナンバー）などの個人情報は読み取らず、出力に一切含めないこと。\n"
+    "読み取りのルール:\n"
+    "・『課税される所得金額』は第一表(30)欄（課税される所得金額又は第三表）。\n"
+    "・『所得税及び復興特別所得税の額』は第一表(49)欄。\n"
+    "・『源泉徴収税額』は第一表(48)欄。\n"
+    "・『還付される税金』は申告書右下の還付金額欄。『納める税金』は(51)欄。どちらか一方のみ記載されている。\n"
+    "・『寄附金控除』は第一表(28)欄（所得から差し引かれる金額の寄附金控除）。\n"
+    "{\n"
+    '  "課税される所得金額": 整数 or null,\n'
+    '  "所得税及び復興特別所得税の額": 整数 or null,\n'
+    '  "源泉徴収税額": 整数 or null,\n'
+    '  "還付される税金": 整数 or null,\n'
+    '  "納める税金": 整数 or null,\n'
+    '  "寄附金控除": 整数 or null\n'
+    "}\n"
+    "JSON 以外の文章・説明・コードブロック記法は一切出力しないこと。"
+)
+
 # キーは URL に載せない（?key=... は履歴・ログ・例外メッセージに残るため）。
 GENERATIVE_LANGUAGE_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -269,7 +292,12 @@ class handler(BaseHTTPRequestHandler):
                     400, {"error": "対応していないファイル形式です。"}, origin
                 )
 
-            prompt = JUMINZEI_PROMPT if typ == "juminzei" else GENSEN_PROMPT
+            if typ == "juminzei":
+                prompt = JUMINZEI_PROMPT
+            elif typ == "shinkoku":
+                prompt = SHINKOKU_PROMPT
+            else:
+                prompt = GENSEN_PROMPT
             fields = call_gemma(image_b64, mime, prompt)
             return self._send(200, {"type": typ, "fields": fields}, origin)
 

@@ -652,8 +652,48 @@
         </div>
 
         <div class="card">
-            <h3><span class="sec-icon">🧾</span>確定申告結果との突合（還付額の答え合わせ）</h3>
-            <p class="note">確定申告書のアップロード／手入力による所得税側の答え合わせ（還付額予測を含む）は、次のアップデートで追加予定です。</p>
+            <h3><span class="sec-icon">🧾</span>確定申告：還付額の予測と答え合わせ</h3>
+
+            <h4 style="margin:8px 0 6px;color:var(--primary-color);">① 申告前：還付額の予測</h4>
+            <p class="note">源泉徴収された税額と、シミュレーション入力（ふるさと納税の寄附金控除を含む）から、確定申告での還付額（または納付額）を予測します。</p>
+            <div class="form-group"><label>源泉徴収税額の合計
+                <span class="hint" tabindex="0" data-tip="給与の源泉徴収票の「源泉徴収税額」に、株式・配当等で源泉徴収された所得税があれば合算した金額。源泉徴収票のOCR読み取りで自動入力されます。">ⓘ</span></label><input type="text" inputmode="numeric" id="withholdingTax" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+            <button class="btn btn-block" onclick="forecastRefund()">還付額を予測する</button>
+            <div id="forecastResult" style="margin-top:14px;"></div>
+
+            <h4 style="margin:22px 0 6px;color:var(--primary-color);">② 申告後：確定申告書との突合</h4>
+            <p class="note">確定申告書（第一表）や申告内容確認票の画像／PDFを読み取るか、下のフォームに手入力してください。<strong>アップロード前のお願い: 個人番号（マイナンバー）の記載がある書類は、該当部分を付箋や塗りつぶしでマスキングすることを推奨します</strong>（個人番号が印字されない「申告内容確認票」の利用が安全です）。AIには金額のみを読み取り、氏名・住所・個人番号を読み取らないよう指示しています。画像はAI解析にのみ使用され保存しません。</p>
+            <div class="ocr-actions" style="margin-bottom:12px;">
+                <label class="btn btn-accent btn-sm">📷 撮影
+                    <input type="file" accept="image/*" capture="environment" hidden onchange="handleOcrFile(event,'shinkoku')">
+                </label>
+                <label class="btn btn-ghost btn-sm">📁 アップロード
+                    <input type="file" accept="image/*,application/pdf,.pdf" hidden onchange="handleOcrFile(event,'shinkoku')">
+                </label>
+            </div>
+            <div id="shinkokuStatus" class="status"></div>
+            <details class="cat" id="catShinkokuForm" open>
+                <summary>申告書の値（読み取り結果の確認・手入力）</summary>
+                <div class="cat-body">
+                    <div class="row2">
+                        <div class="form-group"><label>課税される所得金額（30欄）</label><input type="text" inputmode="numeric" id="shinkokuTaxable" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                        <div class="form-group"><label>寄附金控除（28欄）
+                            <span class="hint" tabindex="0" data-tip="ふるさと納税の寄付額−2,000円（他の寄附金控除がある場合は合算額になります）。">ⓘ</span></label><input type="text" inputmode="numeric" id="shinkokuKifu" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                    </div>
+                    <div class="row2">
+                        <div class="form-group"><label>所得税及び復興特別所得税の額（49欄）</label><input type="text" inputmode="numeric" id="shinkokuTotalTax" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                        <div class="form-group"><label>源泉徴収税額（48欄）</label><input type="text" inputmode="numeric" id="shinkokuWithholding" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                    </div>
+                    <div class="row2">
+                        <div class="form-group"><label>還付される税金</label><input type="text" inputmode="numeric" id="shinkokuRefund" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                        <div class="form-group"><label>納める税金（51欄）</label><input type="text" inputmode="numeric" id="shinkokuPayment" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                    </div>
+                    <div class="form-group"><label>この年に実際に寄付した合計額
+                        <span class="hint" tabindex="0" data-tip="申告対象年に行ったふるさと納税の合計額。空欄（0）の場合はシミュレーションの寄付額入力を使用します。">ⓘ</span></label><input type="text" inputmode="numeric" id="shinkokuDonationActual" value="0" onfocus="unformat(this)" onblur="format(this)"></div>
+                </div>
+            </details>
+            <button class="btn btn-block" onclick="evaluateShinkoku()">突合・振り返りを実行</button>
+            <div id="shinkokuResult" style="margin-top:14px;"></div>
         </div>
     </div>
 
@@ -720,6 +760,14 @@
             <p>を逆算して「あといくら寄付できたか」を表示します。特例控除が上限で打ち切られている場合は、超過寄付額と自己負担の増加目安（超過分 × 特例割合）を表示します。均等割・森林環境税は所得割ではないため、限度額の計算には関係しません。</p>
         </div>
 
+        <div class="wf-box">
+            <div class="wf-label">STEP 10: 確定申告の還付額予測と答え合わせ</div>
+            <p>「申告後の振り返り」タブの確定申告カードでは、シミュレーション入力から所得税額を計算して還付額を予測します。</p>
+            <p class="formula">予測還付額 = 源泉徴収税額 −（課税所得への速算表適用 + 申告分離課税分 − 住宅ローン控除）× 1.021</p>
+            <p>課税所得にはふるさと納税の寄附金控除（寄付額−2,000円の所得控除）を織り込み、復興特別所得税（2.1%・円未満切捨て）を加算します。分離課税分は株式・配当15%、不動産短期譲渡30%・長期譲渡15%です。</p>
+            <p>申告後は、申告書の課税所得（30欄）と寄附金控除（28欄）から「寄附金控除がなかった場合の税額」を再計算し、その差をふるさと納税による<strong>所得税軽減の実額</strong>として、シミュレーションから速算表ベースで求めた理論値と突合します。差が誤差帯（±約1,000円×限界税率×1.021。課税所得の1,000円未満切捨てに伴う構造的な誤差で、33%区分なら±340円程度）に収まっていれば、シミュレーションは正確だったと判定します。寄附金控除で課税所得が税率区分をまたぐ場合も速算表ベースで正しく判定されます。また申告書の課税所得から限界税率を判定し直し、寄付限度額を逆算して「あといくら寄付できたか」も表示します。</p>
+        </div>
+
         <h3>参照元</h3>
         <ul>
             <li><a href="https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/furusato/mechanism/deduction.html" target="_blank">総務省：ふるさと納税のしくみ</a></li>
@@ -743,7 +791,7 @@
         </ul>
 
         <h3>3. AIによる画像認識機能について</h3>
-        <p>源泉徴収票の自動入力および住民税通知書の読み取り（「申告後の振り返り」タブ）は、AIによる画像認識を用いた<strong>補助機能</strong>です。読み取りには誤りが含まれる可能性があるため、反映された数値は必ず原本（源泉徴収票・通知書）とご確認のうえご利用ください。読み取り結果や振り返りの表示（限度額の余裕・超過の推定を含む）に基づく判断について、管理者は責任を負いません。</p>
+        <p>源泉徴収票の自動入力、住民税通知書・確定申告書の読み取り（「申告後の振り返り」タブ）は、AIによる画像認識を用いた<strong>補助機能</strong>です。読み取りには誤りが含まれる可能性があるため、反映された数値は必ず原本（源泉徴収票・通知書・申告書）とご確認のうえご利用ください。読み取り結果や振り返り・還付予測の表示（限度額の余裕・超過の推定を含む）に基づく判断について、管理者は責任を負いません。</p>
 
         <h3>4. 免責事項</h3>
         <p>管理者は、本サイトの利用によって生じたいかなる損害（直接的・間接的を問わず）についても、一切の責任を負いません。正確な税額計算や確定申告については、必ず所轄の税務署または税理士にご相談ください。</p>
@@ -758,11 +806,12 @@
         <p>「シミュレーション」機能で入力される数値（年収、控除額等）は、<strong>すべて利用者のブラウザ上で処理</strong>され、外部サーバーに送信または保存されることはありません。この点は本サイトの基本設計です。</p>
 
         <h3>2. AI画像認識機能における画像の取り扱い（重要）</h3>
-        <p>「源泉徴収票から自動入力」および「申告後の振り返り」（住民税通知書の読み取り）機能を利用する場合に限り、<strong>撮影・アップロードされた画像は、文字認識（OCR）処理のためにサーバーを経由し、Google の生成AIサービス（Gemini API：モデル <code>gemini-2.5-flash-lite</code>）による画像解析に送信されます。</strong></p>
+        <p>「源泉徴収票から自動入力」および「申告後の振り返り」（住民税通知書・確定申告書の読み取り）機能を利用する場合に限り、<strong>撮影・アップロードされた画像は、文字認識（OCR）処理のためにサーバーを経由し、Google の生成AIサービス（Gemini API：モデル <code>gemini-2.5-flash-lite</code>）による画像解析に送信されます。</strong></p>
         <ul>
             <li>画像は解析処理にのみ使用し、本サイトのサーバーに保存しません。</li>
             <li>送信されるのは画像と読み取りに必要な情報のみで、氏名等をURL・クエリ文字列に含めません。</li>
-            <li>AIに対しては税額等の<strong>金額のみ</strong>を読み取り、氏名・住所・宛名番号・個人番号などの個人情報を読み取らない・出力しないよう明示的に指示しています。</li>
+            <li>AIに対しては税額等の<strong>金額のみ</strong>を読み取り、氏名・住所・宛名番号・個人番号（マイナンバー）などの個人情報を読み取らない・出力しないよう明示的に指示しています。</li>
+            <li>確定申告書をアップロードする際は、<strong>個人番号（マイナンバー）の記載部分を付箋・塗りつぶし等でマスキングすることを推奨</strong>します（個人番号が印字されない「申告内容確認票」のご利用が安全です）。</li>
             <li>解析結果（数値）は利用者のブラウザに返され、反映するかどうかは利用者が確認のうえ判断します。</li>
             <li>このAI機能は任意です。利用しない場合、画像が送信されることはありません（数値の手入力のみで全機能をご利用いただけます）。</li>
         </ul>
@@ -858,6 +907,27 @@
             if (revenue <= 10000000) return revenue * 0.95 - 1455000;
             return revenue - 1955000;
         }
+    }
+
+    // 所得税の超過累進税率（速算表）と限界税率
+    function calcProgressiveTax(taxable) {
+        if (taxable <= 0) return 0;
+        if (taxable <= 1950000) return taxable * 0.05;
+        if (taxable <= 3300000) return taxable * 0.10 - 97500;
+        if (taxable <= 6950000) return taxable * 0.20 - 427500;
+        if (taxable <= 9000000) return taxable * 0.23 - 636000;
+        if (taxable <= 18000000) return taxable * 0.33 - 1536000;
+        if (taxable <= 40000000) return taxable * 0.40 - 2796000;
+        return taxable * 0.45 - 4796000;
+    }
+    function marginalRate(taxable) {
+        if (taxable <= 1950000) return 0.05;
+        if (taxable <= 3300000) return 0.10;
+        if (taxable <= 6950000) return 0.20;
+        if (taxable <= 9000000) return 0.23;
+        if (taxable <= 18000000) return 0.33;
+        if (taxable <= 40000000) return 0.40;
+        return 0.45;
     }
 
     // 人的控除の区分別金額（inc=所得税 / res=住民税 / diff=調整控除用の人的控除差）
@@ -1083,7 +1153,9 @@
         updateCatSummaries();
 
         // 「申告後の振り返り」タブ用に主要値を保持
-        lastCalc = { totalResidentTax, cityTax, prefTax, adjustCredit, taxRate, limit, kifuLimitBase, donation };
+        lastCalc = { totalResidentTax, cityTax, prefTax, adjustCredit, taxRate, limit, kifuLimitBase, donation,
+                     sogoIncome, totalDeductionInc, mortgageCredit,
+                     stdDividend: resStdDividend, stdCapGain: resStdCapGain, stdReShort: resStdReShort, stdReLong: resStdReLong };
     }
 
     /* ===== 入力モード（かんたん / 詳細）===== */
@@ -1242,8 +1314,8 @@
         event.target.value = ''; // 同じファイルを再選択できるように
         if (!file) return;
 
-        const statusId = type === 'juminzei' ? 'verifyStatus' : 'ocrStatus';
-        if (type !== 'juminzei') {
+        const statusId = type === 'juminzei' ? 'verifyStatus' : type === 'shinkoku' ? 'shinkokuStatus' : 'ocrStatus';
+        if (type === 'gensen') {
             document.getElementById('ocrPreview').classList.remove('show');
         }
         showStatus(statusId, 'info', '<span class="spinner"></span>画像を解析しています…（数秒〜十数秒かかる場合があります）');
@@ -1267,6 +1339,8 @@
             hideStatus(statusId);
             if (type === 'juminzei') {
                 showJuminzeiResult(data.fields || {});
+            } else if (type === 'shinkoku') {
+                showShinkokuResult(data.fields || {});
             } else {
                 showOcrPreview(data.fields || {});
             }
@@ -1283,7 +1357,8 @@
         { key: '社会保険料計',   id: 'socialInsurance', label: '社会保険料計' },
         { key: '新生命保険料',   id: 'newLifeIns',    label: '新生命保険料' },
         { key: '介護医療保険料', id: 'careMedIns',    label: '介護医療保険料' },
-        { key: '新個人年金料',   id: 'newAnnuityIns', label: '新個人年金料' }
+        { key: '新個人年金料',   id: 'newAnnuityIns', label: '新個人年金料' },
+        { key: '源泉徴収税額',   id: 'withholdingTax', label: '源泉徴収税額（還付予測に使用）' }
     ];
 
     function showOcrPreview(fields) {
@@ -1295,9 +1370,6 @@
                 rows.push('<tr><td>' + m.label + '</td><td>' + Number(v).toLocaleString() + ' 円</td></tr>');
             }
         });
-        if (fields['源泉徴収税額'] !== undefined && fields['源泉徴収税額'] !== null) {
-            rows.push('<tr><td>源泉徴収税額（参考）</td><td>' + Number(fields['源泉徴収税額']).toLocaleString() + ' 円</td></tr>');
-        }
         if (rows.length === 0) {
             showStatus('ocrStatus', 'error', '数値を読み取れませんでした。鮮明な画像／PDFで再度お試しください。');
             return;
@@ -1483,6 +1555,178 @@
             '</table>' +
             lookbackMsg +
             '<p style="font-size:12px;color:#64748b;margin-top:10px;">※真の限度額の逆算には、シミュレーション入力から求めた所得税の限界税率（' + Math.round(rate * 100) + '%）を使用しています。差が大きい場合の主な要因：シミュレーション入力と通知書対象年（前年）のズレ、自治体独自の税率・政令指定都市（本アプリは標準税率の通常市区町村のみ対応）、本アプリ未対応の控除。</p>';
+    }
+
+    /* ===== 申告後の振り返り（確定申告：還付額予測と突合）===== */
+    // OCR の JSON キー → フォーム入力欄の対応（api/ocr.py の SHINKOKU_PROMPT のキーと厳密一致が必要）
+    const SHINKOKU_MAP = [
+        { key: '課税される所得金額',             id: 'shinkokuTaxable' },
+        { key: '所得税及び復興特別所得税の額',   id: 'shinkokuTotalTax' },
+        { key: '源泉徴収税額',                   id: 'shinkokuWithholding' },
+        { key: '還付される税金',                 id: 'shinkokuRefund' },
+        { key: '納める税金',                     id: 'shinkokuPayment' },
+        { key: '寄附金控除',                     id: 'shinkokuKifu' }
+    ];
+
+    // 確定申告書 OCR → フォームに反映（ユーザーが確認してから「突合・振り返りを実行」する2段階方式）
+    function showShinkokuResult(fields) {
+        let found = 0;
+        SHINKOKU_MAP.forEach(m => {
+            const v = fields[m.key];
+            if (v !== undefined && v !== null && v !== '' && !isNaN(Number(v))) { setField(m.id, Number(v)); found++; }
+        });
+        const form = document.getElementById('catShinkokuForm');
+        if (form) form.open = true;
+        if (!found) {
+            showStatus('shinkokuStatus', 'error', '申告書から値を読み取れませんでした。鮮明な画像／PDFで再度お試しいただくか、下のフォームに手入力してください。');
+            return;
+        }
+        showStatus('shinkokuStatus', 'ok', found + ' 項目を読み取ってフォームに反映しました。原本と一致しているか確認のうえ「突合・振り返りを実行」を押してください。');
+    }
+
+    // 所得税+復興特別所得税の予測（ふるさと納税の寄附金控除・住宅ローン控除を織り込む）
+    function computeIncomeTaxProjection() {
+        const lc = lastCalc;
+        const f1000 = (n) => Math.floor(Math.max(0, n) / 1000) * 1000;
+        const elig = Math.max(0, lc.donation - 2000);
+        const taxableNo = f1000(lc.sogoIncome - lc.totalDeductionInc);
+        const taxableWith = f1000(lc.sogoIncome - lc.totalDeductionInc - elig);
+        // 申告分離課税の所得税: 株式・配当 15%、不動産短期 30%・長期 15%（復興税は最後に一括 2.1%）
+        const sepTax = (lc.stdDividend + lc.stdCapGain) * 0.15 + lc.stdReShort * 0.30 + lc.stdReLong * 0.15;
+        const baseWith = Math.max(0, calcProgressiveTax(taxableWith) + sepTax - lc.mortgageCredit);
+        const baseNo = Math.max(0, calcProgressiveTax(taxableNo) + sepTax - lc.mortgageCredit);
+        const total = baseWith + Math.floor(baseWith * 0.021);   // 復興特別所得税は円未満切捨て
+        const totalNo = baseNo + Math.floor(baseNo * 0.021);
+        return { taxableWith, taxableNo, sepTax, total, totalNo, reduction: totalNo - total, elig };
+    }
+
+    // ① 申告前: 還付額の予測
+    function forecastRefund() {
+        calculate();
+        const fmt = (n) => Math.floor(n).toLocaleString();
+        const el = document.getElementById('forecastResult');
+        const row = (label, value, strong) =>
+            '<tr><td style="padding:6px 2px;border-bottom:1px solid #e2e8f0;">' + label +
+            '</td><td style="text-align:right;font-weight:' + (strong ? '800' : '700') + ';border-bottom:1px solid #e2e8f0;">' + value + '</td></tr>';
+        const wh = getNum('withholdingTax');
+        if (wh <= 0) {
+            el.innerHTML = '<div class="status show error">源泉徴収税額の合計を入力してください（源泉徴収票のOCR読み取りでも自動入力されます。株式・配当の源泉所得税があれば合算してください）。</div>';
+            return;
+        }
+        const p = computeIncomeTaxProjection();
+        const balance = wh - p.total;
+        let verdict;
+        if (balance > 0) verdict = ['ok', '💰 予測還付額: 約 ' + fmt(balance) + ' 円'];
+        else if (balance < 0) verdict = ['info', '📄 予測納付額: 約 ' + fmt(Math.floor(-balance / 100) * 100) + ' 円（100円未満切捨て）'];
+        else verdict = ['ok', '過不足なしの見込みです。'];
+        el.innerHTML =
+            '<div class="status show ' + verdict[0] + '">' + verdict[1] + '</div>' +
+            '<table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px;">' +
+            row('予測 所得税＋復興特別所得税（49欄相当）', fmt(p.total) + ' 円', true) +
+            row('　うち課税所得（寄附金控除 ' + fmt(p.elig) + ' 円 適用後）', fmt(p.taxableWith) + ' 円') +
+            (p.sepTax > 0 ? row('　うち申告分離課税分（税率適用前）', fmt(p.sepTax) + ' 円') : '') +
+            row('源泉徴収税額の合計', fmt(wh) + ' 円') +
+            (p.reduction > 0 ? row('うちふるさと納税による所得税の軽減', '約 ' + fmt(p.reduction) + ' 円', true) : '') +
+            '</table>' +
+            '<p style="font-size:12px;color:#64748b;margin-top:10px;">※シミュレーション入力に基づく概算です。' +
+            (lastCalc.mortgageCredit > 0 ? '住宅ローン控除は所得税から差し引いて計算していますが、引き切れない分の住民税控除は反映されません。' : '') +
+            '医療費控除の実額・予定納税・その他の税額控除がある場合は実際の還付額と異なります。</p>';
+    }
+
+    // ② 申告後: 確定申告書との突合
+    function evaluateShinkoku() {
+        calculate();
+        const fmt = (n) => Math.floor(n).toLocaleString();
+        const el = document.getElementById('shinkokuResult');
+        const row = (label, value, strong) =>
+            '<tr><td style="padding:6px 2px;border-bottom:1px solid #e2e8f0;">' + label +
+            '</td><td style="text-align:right;font-weight:' + (strong ? '800' : '700') + ';border-bottom:1px solid #e2e8f0;">' + value + '</td></tr>';
+
+        const t30 = getNum('shinkokuTaxable');
+        if (t30 <= 0) {
+            el.innerHTML = '<div class="status show error">課税される所得金額（30欄）を入力してください。OCR読み取りまたは申告書からの転記が必要です。</div>';
+            return;
+        }
+        const kifu28 = getNum('shinkokuKifu');
+        const total49 = getNum('shinkokuTotalTax');
+        const wh48 = getNum('shinkokuWithholding');
+        const refund = getNum('shinkokuRefund');
+        const payment = getNum('shinkokuPayment');
+        const donA = getNum('shinkokuDonationActual') || lastCalc.donation;
+        let rows = '';
+        let msgs = '';
+
+        // A) ふるさと納税の所得税軽減の答え合わせ（申告書ベースの実額 vs シミュレーション表示）
+        if (kifu28 > 0) {
+            const taxableNo = Math.floor((t30 + kifu28) / 1000) * 1000;
+            const actualReduction = (calcProgressiveTax(taxableNo) - calcProgressiveTax(t30)) * 1.021;
+            // シミュレーション側もブラケット正確な理論値（速算表の差分）で比較する。単一税率の簡易式は
+            // 寄附金控除で課税所得が税率区分をまたぐと大きくずれるため、判定には使わない
+            const simReduction = computeIncomeTaxProjection().reduction;
+            const gap = Math.abs(actualReduction - simReduction);
+            // 誤差帯: 課税所得の1,000円未満切捨てに由来する ±(約1,000円 × 限界税率 × 1.021) + 復興税丸めの余裕
+            const band = Math.ceil(999 * Math.max(marginalRate(t30), marginalRate(taxableNo)) * 1.021) + 2;
+            rows += row('所得税の軽減額・実額（申告書30欄+28欄から推定）', '約 ' + fmt(actualReduction) + ' 円', true);
+            rows += row('シミュレーションからの理論値（速算表ベース）', fmt(simReduction) + ' 円');
+            rows += row('差', '約 ' + fmt(gap) + ' 円');
+            if (gap <= band) {
+                msgs += '<p class="note">✅ 差は課税所得の1,000円未満切捨てに伴う誤差帯（±' + fmt(band) + ' 円）の範囲内です。<strong>所得税側の控除シミュレーションは正確でした。</strong></p>';
+            } else {
+                msgs += '<p class="note">ℹ️ 誤差帯（±' + fmt(band) + ' 円）を超える差があります。考えられる要因: 寄附金控除（28欄）にふるさと納税以外の寄付が含まれている、シミュレーション入力と申告内容のズレ（収入・控除・寄付額）。</p>';
+            }
+            // 限度額タブの「所得税からの控除」欄は単一税率の簡易表示のため、区分またぎ時は理論値との差を注記
+            const simpleShown = Math.max(0, donA - 2000) * lastCalc.taxRate * 1.021;
+            if (Math.abs(simpleShown - simReduction) > band) {
+                msgs += '<p class="note">※寄附金控除により課税所得が税率区分をまたぐため、限度額シミュレーションの「所得税からの控除」欄の簡易表示（' + fmt(simpleShown) + ' 円・単一税率）は速算表ベースの理論値と差があります。これは表示上の簡易化によるもので、シミュレーションの誤りではありません。</p>';
+            }
+            msgs += '<p class="note" style="font-size:11.5px;">※28欄にふるさと納税以外の寄付が含まれる場合、「実額」にはその分の軽減も含まれます。</p>';
+        } else {
+            msgs += '<p class="note">寄附金控除（28欄）を入力すると、ふるさと納税による所得税軽減の答え合わせができます。</p>';
+        }
+
+        // B) 還付額の検算
+        if (wh48 > 0 && total49 > 0) {
+            const balance = wh48 - total49;
+            const noted = refund > 0 ? refund : (payment > 0 ? -payment : null);
+            rows += row('申告書の税額（49欄）', fmt(total49) + ' 円');
+            rows += row('源泉徴収税額（48欄）', fmt(wh48) + ' 円');
+            if (balance > 0) rows += row('検算: 還付されるべき額（48−49）', fmt(balance) + ' 円', true);
+            else rows += row('検算: 納付額（49−48、100円未満切捨て）', fmt(Math.floor(-balance / 100) * 100) + ' 円', true);
+            if (noted !== null) {
+                const expected = balance > 0 ? balance : -Math.floor(-balance / 100) * 100;
+                if (Math.abs(noted - expected) <= 1) {
+                    msgs += '<p class="note">✅ 申告書の還付／納付額は検算と一致しています。</p>';
+                } else {
+                    msgs += '<p class="note">ℹ️ 申告書の還付／納付額（' + fmt(Math.abs(noted)) + ' 円）と検算値に差があります。予定納税や延納などが含まれている可能性があります。</p>';
+                }
+            }
+            const p = computeIncomeTaxProjection();
+            const predGap = Math.abs(p.total - total49);
+            rows += row('シミュレーションの予測税額', fmt(p.total) + ' 円' + (predGap <= 340 ? '（申告書と整合）' : '（差 ' + fmt(predGap) + ' 円）'));
+            if (predGap > 340) {
+                msgs += '<p class="note">ℹ️ 予測税額と申告書の税額に差があります。シミュレーションに入力していない所得・控除（医療費控除の実額など）が申告に含まれている可能性があります。</p>';
+            }
+        }
+
+        // C) 限界税率と限度額の振り返り（所得税実績ベース）
+        const rate30 = marginalRate(t30);
+        rows += row('申告書から判定した所得税の限界税率', Math.round(rate30 * 100) + ' %' +
+            (rate30 !== lastCalc.taxRate ? '（シミュレーションは ' + Math.round(lastCalc.taxRate * 100) + ' %）' : '（シミュレーションと一致）'));
+        const trueLimitIT = lastCalc.kifuLimitBase * 0.2 / (0.9 - rate30 * 1.021) + 2000;
+        rows += row('寄付限度額（申告書の税率×住民税理論値で逆算）', fmt(trueLimitIT) + ' 円', true);
+        if (donA > 0) {
+            rows += row('実際の寄付額', fmt(donA) + ' 円');
+            const extra = trueLimitIT - donA;
+            if (extra >= 1) rows += row('あと寄付できた額', '約 ' + fmt(extra) + ' 円', true);
+            else rows += row('限度額の超過分', '約 ' + fmt(-extra) + ' 円', true);
+        }
+        if (rate30 !== lastCalc.taxRate) {
+            msgs += '<p class="note">⚠️ 申告書の限界税率がシミュレーションと異なります。シミュレーションの入力（収入・控除）が申告内容と一致しているか確認してください。限度額の逆算には申告書の税率を使用しています。</p>';
+        }
+        msgs += '<p style="font-size:12px;color:#64748b;margin-top:10px;">※この限度額は住民税所得割をシミュレーション理論値で代用した推定です。住民税通知書が届いたら、上の「住民税通知書との突合」で④実測値から逆算する方がより正確です。</p>';
+
+        el.innerHTML =
+            '<table style="width:100%;border-collapse:collapse;font-size:13.5px;">' + rows + '</table>' + msgs;
     }
 
     function sendEmail() {
