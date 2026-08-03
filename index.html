@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ふるさと納税シミュレーター v2.0-beta</title>
+    <title>ふるさと納税シミュレーター v2.0</title>
     <style>
         :root {
             --primary-color: #2c5282;
@@ -870,7 +870,7 @@
     </div>
 
     <footer>
-        <p>&copy; 2026 Naoto Yamabe. All rights reserved. — ふるさと納税シミュレーター v2.0-beta</p>
+        <p>&copy; 2026 Naoto Yamabe. All rights reserved. — ふるさと納税シミュレーター v2.0</p>
     </footer>
 </div>
 
@@ -1850,7 +1850,7 @@
         const type = document.getElementById('inquiryType').value;
         const name = document.getElementById('inquiryName').value;
         const content = document.getElementById('inquiryContent').value;
-        const subject = encodeURIComponent(`【ふるさと納税シミュレーターv2.0-beta】${type}`);
+        const subject = encodeURIComponent(`【ふるさと納税シミュレーターv2.0】${type}`);
         const body = encodeURIComponent(`種類: ${type}\n氏名: ${name}\n内容:\n${content}`);
         window.location.href = `mailto:petro.naoto@gmail.com?subject=${subject}&body=${body}`;
     }
