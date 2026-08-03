@@ -9,7 +9,7 @@ Claude Code 用のプロジェクトメモリです。**毎セッションで以
 - **開発者**: Naoto Yamabe（petro.naoto@gmail.com）
 - **デプロイ先**: Vercel。**GitHub `main` への push で本番自動デプロイ**。リポジトリは **PUBLIC**。
 - **アーキテクチャ**:
-  - `index.html` — 単一ファイルのフロントエンド（バニラ JS + インライン CSS、ビルドレス、約 1,480 行）。税額・限度額計算はすべてクライアントサイドで完結し外部送信しない（プライバシーポリシーで明記した設計方針）。
+  - `index.html` — 単一ファイルのフロントエンド（バニラ JS + インライン CSS、ビルドレス、約 1,730 行）。税額・限度額計算はすべてクライアントサイドで完結し外部送信しない（プライバシーポリシーで明記した設計方針）。
   - `api/ocr.py` — Vercel サーバーレス Python 関数。源泉徴収票・住民税通知書の画像/PDF を Gemini API（`gemini-2.5-flash-lite`、Naoto 承認済みの非 OSS 採用）へ転送する薄いプロキシ。標準ライブラリのみ使用。
   - `background.png` — 背景画像（`.bg-container` が参照）。リネーム・削除しない。
   - vercel.json / package.json は存在しない（Vercel ゼロコンフィグ）。`api/requirements.txt` は実質空（標準ライブラリのみの宣言）。
@@ -21,8 +21,8 @@ Claude Code 用のプロジェクトメモリです。**毎セッションで以
 | 0 | CLAUDE.md 全面更新・開発計画書のコミット | 完了（PR #2） |
 | 1 | 計算エンジン v2.0（実務丸め・調整控除・区/都分計・lifeDedRes 修正・R7 税制） | 完了（PR #3） |
 | 2 | 機能① UI 刷新（申告区分対応・折りたたみ入力・人数入力による精緻化） | 完了（PR #4） |
-| 3 | 機能③ 住民税通知書ギャップ評価の精緻化（「申告後の振り返り」タブ新設） | **今ここ（実装済み・レビュー中）** |
-| 4 | 機能② 還付額予測 + 確定申告ギャップ評価 | 未着手 |
+| 3 | 機能③ 住民税通知書ギャップ評価の精緻化（「申告後の振り返り」タブ新設） | 完了（PR #5） |
+| 4 | 機能② 還付額予測 + 確定申告ギャップ評価 | **今ここ（実装済み・レビュー中）** |
 | 5 | AI 解説（api/explain.py） | 未着手 |
 | 6 | 詳細仕様書（利用者向け使用方法の文書化を含む） | 未着手 |
 
@@ -43,10 +43,12 @@ Claude Code 用のプロジェクトメモリです。**毎セッションで以
    - 結果: `resLimit`（非表示だが calculate() の書き込み対象・削除禁止）, `resLimitHero`, `resSalaryInc`, `resTotalIncome`, `resLifeDeduction`, `resTotalDeduction`, `resTaxableInc`, `resTaxRate`, `resResidentTaxYear`, `resAdjustCredit`, `resResidentTaxMonth`, `resDonationIncomeTax`, `resDonationResBasic`, `resDonationResSpecial`, `warningMessage`, `siEstimate`
    - OCR・照合: `ocrStatus`, `ocrPreview`, `ocrPreviewTable`, `verifyStatus`, `verifyResult`（Phase 3 で「申告後の振り返り」タブへ移設）
    - 振り返り入力（Phase 3 追加・通知書の値）: `noticeCityTax4`, `noticePrefTax4`, `noticeAdjustCredit`, `noticeTokurei`, `noticeKifuCity`, `noticeKifuPref`, `noticeKintou`, `noticeForest`, `noticeDonationActual`（フォーム: `catNoticeForm`）
+   - 確定申告（Phase 4 追加）: `withholdingTax`, `forecastResult`, `shinkokuStatus`, `shinkokuTaxable`, `shinkokuKifu`, `shinkokuTotalTax`, `shinkokuWithholding`, `shinkokuRefund`, `shinkokuPayment`, `shinkokuDonationActual`, `shinkokuResult`（フォーム: `catShinkokuForm`）
    - 問い合わせ: `inquiryType`, `inquiryName`, `inquiryContent`
 5. **フロント/バックの暗黙契約を片側だけ変更しない:**
-   - `GENSEN_MAP` の日本語 JSON キー ↔ `api/ocr.py` の GENSEN_PROMPT 出力キー（厳密一致が必要）
+   - `GENSEN_MAP` の日本語 JSON キー（支払金額・社会保険料計・新生命保険料・介護医療保険料・新個人年金料・源泉徴収税額〔→ `withholdingTax`・Phase 4 で反映対象化〕）↔ `api/ocr.py` の GENSEN_PROMPT 出力キー（厳密一致が必要）
    - `JUMINZEI_MAP` の日本語 JSON キー（市区町村民税税額控除前所得割額・都道府県民税税額控除前所得割額・調整控除額・ふるさと特例控除額・寄附金税額控除市区町村/都道府県・均等割額・森林環境税額）↔ JUMINZEI_PROMPT 出力キー（厳密一致が必要）
+   - `SHINKOKU_MAP` の日本語 JSON キー（課税される所得金額・所得税及び復興特別所得税の額・源泉徴収税額・還付される税金・納める税金・寄附金控除）↔ SHINKOKU_PROMPT 出力キー（厳密一致が必要）
    - フロントの base64 長ガード 4,000,000 文字 ↔ ocr.py の `MAX_BASE64_CHARS`
    - `taxMode` の値文字列 `'sogo'` / `'bunri'`
    - 「申告後の振り返り」は表示文字列ではなく `lastCalc`（calculate() 末尾で保持する主要値オブジェクト）を参照する。calculate() の変数名（totalResidentTax / cityTax / prefTax / adjustCredit / taxRate / limit / kifuLimitBase / donation）を変える場合は lastCalc と evaluateJuminzei() も同時更新
@@ -55,12 +57,13 @@ Claude Code 用のプロジェクトメモリです。**毎セッションで以
    - タブ: 限度額シミュレーション / **申告後の振り返り** / 解説 / 本サイトのご利用について / プライバシーポリシー / お問い合わせ（6 タブ）
    - 全入力欄と全結果行（上記 ID 一覧）
    - 入力モード切替（かんたん / 詳細）と計算モード切替（総合課税 / 申告分離課税）
-   - OCR: 源泉徴収票の自動入力（プレビュー→確認→反映の 2 段階）・住民税通知書の読み取り（フォーム反映→確認→突合の 2 段階）
+   - OCR: 源泉徴収票の自動入力（プレビュー→確認→反映の 2 段階）・住民税通知書/確定申告書の読み取り（フォーム反映→確認→突合の 2 段階）
    - 申告後の振り返り: 通知書④基準の突合・真の特例上限/(④−調整控除)×20%・真の限度額逆算・超過/余裕の表示・手入力フォールバック
+   - 確定申告: 還付額予測（`forecastRefund()`）・申告書との突合（所得税軽減の実額 ±340 円帯判定・還付検算・税率実績ベースの限度額逆算）
    - 限度額超過時の警告表示（`warningMessage`）
    - 数値の 3 桁区切り表示（`format` / `unformat` / フォーカス時の挙動）
    - 問い合わせメール生成（`sendEmail()` → `mailto:`）
-   - 解説タブの計算ステップ説明（STEP 1〜9）
+   - 解説タブの計算ステップ説明（STEP 1〜10）
 8. かんたんモードは詳細モードの input へ `setField()` で書き込む間接設計であり、**モード切替時に詳細入力値を意図的にゼロクリアする**（`estimateSimpleMode()` 内のハードコードされた ID リスト）。これはバグではなく仕様。新しい入力欄を追加したらこのリストへの追加要否を必ず検討する。
 
 ## UI・フォントルール
@@ -177,17 +180,27 @@ Phase 1 で有効化された実装（令和 7 年分以後の税制・住民税
 - 特例控除の理論値検算は `expectedTokurei()`（calculate() と同じ区/都別切上げ・整数演算）を使用
 - OCR は 2 段階方式: `showJuminzeiResult()` が JUMINZEI_MAP に従いフォームへ反映 → ユーザー確認 → `evaluateJuminzei()` 実行
 
-## v2.0 残り実装予定（Phase 4 以降・承認済み 2026-08-02）
+## 確定申告の予測・突合（Phase 4・現に有効）— 評価ルール
+
+- 予測税額 = `max(0, 速算表(課税所得〔寄附金控除=寄付−2,000 を所得控除として適用・千円未満切捨て〕) + 分離課税分 − 住宅ローン控除) × 復興税込み`。復興特別所得税は基準所得税額 × 2.1% の**円未満切捨て**を別途加算
+- 分離課税の所得税率: 株式譲渡・分離配当 15% / 不動産短期譲渡 30% / 長期譲渡 15%（課税標準は住民税と同じ千円未満切捨て値 = lastCalc.std* を使用）
+- 予測還付 = 源泉徴収税額(`withholdingTax`) − 予測税額（正なら還付・負なら 100 円未満切捨てで納付）
+- 所得税軽減の実額（申告後） = `(速算表(floor1000(30欄+28欄)) − 速算表(30欄)) × 1.021`。比較対象は**シミュレーション理論値 `computeIncomeTaxProjection().reduction`（速算表差分・区分またぎ対応）**であり、単一税率の簡易式は判定に使わない。一致判定の誤差帯は `±(999円 × max(限界税率) × 1.021 + 2円)`（33%区分で ≈±339 円。課税所得の千円未満切捨てに伴う構造誤差帯）。限度額タブの簡易表示が区分またぎで理論値とずれる場合は「シミュレーションの誤りではない」旨を別途注記
+- 還付検算 = 48欄 − 49欄（正=還付は 1 円単位 / 負=納付は 100 円未満切捨て）
+- 限度額逆算（所得税実績ベース） = `lastCalc.kifuLimitBase × 20% ÷ (0.9 − 30欄の限界税率 × 1.021) + 2,000`（住民税は理論値代用と明示。通知書④からの逆算がより正確である旨を常時表示）
+- lastCalc には Phase 4 で sogoIncome / totalDeductionInc / mortgageCredit / stdDividend / stdCapGain / stdReShort / stdReLong を追加済み
+- 計算関数: `calcProgressiveTax()`（速算表）/ `marginalRate()` / `computeIncomeTaxProjection()`。速算表の控除額（97,500〜4,796,000）は税率テーブルと同様に変更禁止
+
+## v2.0 残り実装予定（Phase 5 以降・承認済み 2026-08-02）
 
 詳細は `docs/開発計画書_v2.0.md`。
 
-- Phase 4: 還付額予測 + 確定申告ギャップ評価（type='shinkoku'・個人番号は読み取らない。プライバシーポリシー更新を同一コミットで。「申告後の振り返り」タブの確定申告カード（現在はプレースホルダ）に実装）
 - Phase 5: AI 解説（api/explain.py・数値のみ厳密スキーマ・サーバー側プロンプト組み立て・maxOutputTokens 制限・独立レート制限）
 - 政令市対応（市 8%/県 2%・按分 4/5・1/5）は v2.1 送り
 
 ## 解説の同期ルール（計算過程の可視化）
 
-- 「解説」タブ（STEP 1〜9）で計算手順と結果の根拠を詳細に説明する。**桁の丸め方についても必ず触れること。**
+- 「解説」タブ（STEP 1〜10）で計算手順と結果の根拠を詳細に説明する。**桁の丸め方についても必ず触れること。**
 - 計算ロジック（税率・控除・限度額式・丸め方）を変更したら、**同一コミット内で**解説タブの該当 STEP と数式表示を更新し、実際の計算結果と矛盾させない。
 - v2.0 で「申告後の振り返り」タブを追加したら、同タブの説明も同期対象に含める。
 - 「本サイトのご利用について」「プライバシーポリシー」タブは実装と乖離したら更新する。**機能②③（書類アップロード）を本番に出す Phase 3・Phase 4 では、プライバシーポリシーの該当記述追加を同一コミットで行う。**
@@ -196,7 +209,7 @@ Phase 1 で有効化された実装（令和 7 年分以後の税制・住民税
 
 - **OCR（実装済み）**: `api/ocr.py` — `gemini-2.5-flash-lite`（`GEMMA_MODEL` 環境変数で変更可）への薄いプロキシ。type=`gensen`（源泉徴収票 6 項目）/ `juminzei`（住民税通知書）。オリジン検証（Origin 必須・同一オリジン/ALLOWED_ORIGINS/localhost のみ）・IP あたり 10 req/分・MIME 検証・base64 4M 文字ガード・キーは `GEMMA_API_KEY`（x-goog-api-key ヘッダ送信、URL クエリ禁止）。画像は保存しない。
 - **Phase 3 実装済み**: JUMINZEI_PROMPT を 8 項目（④区/都・調整控除・ふるさと特例控除・寄附金控除区/都・均等割・森林環境税）に拡張。GENSEN/JUMINZEI 両プロンプトに**個人情報（氏名・住所・宛名番号・個人番号）を読み取らない指示**を明記。
-- **v2.0 残り（計画承認済み）**: type=`shinkoku`（確定申告書）の追加（Phase 4）。個人番号は抽出対象に含めない。
+- **Phase 4 実装済み**: type=`shinkoku`（確定申告書第一表・申告内容確認票）を追加（6 項目: 30欄・49欄・48欄・還付/納付・28欄）。個人番号は抽出対象に含めず読み取らない指示を明記。UI でマスキング・申告内容確認票の利用を推奨。
 - **AI 解説（Phase 5 新設）**: `api/explain.py`。**受信 JSON は数値・列挙値のみの厳密スキーマ**（自由文字列を受け付けない）、プロンプトはサーバー側で組み立て、`maxOutputTokens` 制限、OCR より厳しい独立レート制限。解説には「AI 生成の参考情報であり税務助言ではない」免責を常時表示。
 - **課金の目安**（flash-lite・150 円/USD）: OCR 1 回 ≈ 0.03〜0.07 円、AI 解説 1 回 ≈ 0.1 円。予算アラート月 6,000 円設定済み（SECURITY.md）。**無料枠は使わない**（無料ティアは入力がモデル学習に利用されるため）。
 - モデルは原則 Google 公開のオープンソースモデルだが、**Naoto の承認があれば非 OSS も採用可**（現行 gemini-2.5-flash-lite は承認済み）。
