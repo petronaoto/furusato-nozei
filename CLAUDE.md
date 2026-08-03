@@ -5,11 +5,11 @@ Claude Code 用のプロジェクトメモリです。**毎セッションで以
 ## プロジェクト概要
 
 - **アプリ**: ふるさと納税シミュレーター — 日本のふるさと納税における寄付金限度額（自己負担 2,000 円で済む上限額）を概算し、確定申告・住民税通知書との突合（振り返り）を支援する Web アプリ。
-- **バージョン**: **v2.0-beta**（index.html の title・footer・sendEmail 件名）。README は v1.4.1 表記のまま（Phase 6 で最終化）。計画は `docs/開発計画書_v2.0.md`（2026-08-02 Naoto 承認済み）。
+- **バージョン**: **v2.0**（index.html の title・footer・sendEmail 件名・README で統一。Phase 6 で -beta を外して最終化済み）。計画は `docs/開発計画書_v2.0.md`（2026-08-02 Naoto 承認済み）、仕様は `docs/詳細仕様書_v2.0.md`（利用者向け使用方法を含む）。
 - **開発者**: Naoto Yamabe（petro.naoto@gmail.com）
 - **デプロイ先**: Vercel。**GitHub `main` への push で本番自動デプロイ**。リポジトリは **PUBLIC**。
 - **アーキテクチャ**:
-  - `index.html` — 単一ファイルのフロントエンド（バニラ JS + インライン CSS、ビルドレス、約 1,730 行）。税額・限度額計算はすべてクライアントサイドで完結し外部送信しない（プライバシーポリシーで明記した設計方針）。
+  - `index.html` — 単一ファイルのフロントエンド（バニラ JS + インライン CSS、ビルドレス、約 1,860 行）。税額・限度額計算はすべてクライアントサイドで完結し外部送信しない（プライバシーポリシーで明記した設計方針）。
   - `api/ocr.py` — Vercel サーバーレス Python 関数。源泉徴収票・住民税通知書の画像/PDF を Gemini API（`gemini-2.5-flash-lite`、Naoto 承認済みの非 OSS 採用）へ転送する薄いプロキシ。標準ライブラリのみ使用。
   - `api/explain.py` — Vercel サーバーレス Python 関数（Phase 5 新設）。ギャップ評価の数値サマリから AI 解説を生成。標準ライブラリのみ使用。セキュリティ機構は ocr.py と同方式だが**コードは自己完結**（ocr.py と共有モジュール化しない。関数単位デプロイのため）。
   - `background.png` — 背景画像（`.bg-container` が参照）。リネーム・削除しない。
@@ -24,8 +24,8 @@ Claude Code 用のプロジェクトメモリです。**毎セッションで以
 | 2 | 機能① UI 刷新（申告区分対応・折りたたみ入力・人数入力による精緻化） | 完了（PR #4） |
 | 3 | 機能③ 住民税通知書ギャップ評価の精緻化（「申告後の振り返り」タブ新設） | 完了（PR #5） |
 | 4 | 機能② 還付額予測 + 確定申告ギャップ評価 | 完了（PR #6） |
-| 5 | AI 解説（api/explain.py） | **今ここ（実装済み・レビュー中）** |
-| 6 | 詳細仕様書（利用者向け使用方法の文書化を含む） | 未着手 |
+| 5 | AI 解説（api/explain.py） | 完了（PR #7） |
+| 6 | 詳細仕様書（利用者向け使用方法の文書化を含む）・README v2.0 最終化・バージョン一本化 | **今ここ（実装済み・レビュー中）** |
 
 - 進め方（承認事項 E）: **フェーズごとにブランチ + Vercel Preview で Naoto 確認 → 承認後に main へマージ**。
 - 各フェーズの完了ゲート・詳細仕様は `docs/開発計画書_v2.0.md` §12 を参照。
@@ -35,7 +35,7 @@ Claude Code 用のプロジェクトメモリです。**毎セッションで以
 1. **明示的な指示がない限り、既存の機能・関数・要素 ID・定数・税率テーブルを簡略化・リファクタリング・削除・リネームしない。** 機能の無断欠落（サイレント・フィーチャーロス）が本プロジェクト最大の失敗モード。
 2. **差分は外科的かつ最小限に。** 小さな変更のためにファイル全体やセクション全体を再生成しない。
 3. **動作している既存コードを「改善」しない**（書式・スタイル・近代化など）。依頼があった場合のみ。
-4. **要素 ID は API である。** ID の変更は全参照箇所を同時に更新する場合かつ指示があった場合のみ。現行 v2.0-beta の全 ID（変更禁止・要保全）:
+4. **要素 ID は API である。** ID の変更は全参照箇所を同時に更新する場合かつ指示があった場合のみ。現行 v2.0 の全 ID（変更禁止・要保全）:
    - 詳細入力: `taxMode`, `income`, `socialInsurance`, `basicDeduction`, `spouseDeduction`, `dependentDeduction`, `disabilityDeduction`, `earthquakeIns`, `newLifeIns`, `careMedIns`, `newAnnuityIns`, `medicalDeduction`, `realEstateRental`, `realEstateShort`, `realEstateLong`, `mortgageCredit`, `dividend`, `capitalGain`, `donation`
    - 詳細入力（Phase 2 追加・申告区分）: `bizIncomeSales`, `bizIncomeFarm`, `interestIncome`, `pensionIncome`, `pensionAge`, `miscBizIncome`, `miscOtherIncome`, `compTransferOnetime`, `mutualAidDeduction`, `specialParentDeduction`
    - 詳細入力（Phase 2 追加・人的控除の区分別人数）: `spouseType`, `depGeneral`, `depSpecific`, `depElderly`, `depElderlyLive`, `disGeneral`, `disSpecial`, `disLive`, `widowStatus`, `workingStudent`
@@ -125,7 +125,7 @@ Phase 1 で有効化された実装（令和 7 年分以後の税制・住民税
 | 寡婦 / ひとり親 | 27万 / 35万 | 26万 / 30万 | 1万 / 5万 |
 | 勤労学生 | 27万 | 26万 | 1万 |
 
-- **exact/近似の切替**: 区分別人数（`spouseType`, `dep*`, `dis*`）から計算した期待金額と金額欄（`spouseDeduction` 等）が一致していれば上表で精密計算。金額欄が手動編集され不一致なら近似（住民税額=所得税額・人的控除差は基礎5万+配偶者5万のみ）にフォールバック
+- **exact/近似の切替**: 区分別人数（`spouseType`, `dep*`, `dis*`）から計算した期待金額と金額欄（`spouseDeduction` 等）が一致していれば上表で精密計算。金額欄が手動編集され不一致なら近似（住民税額=所得税額〔配偶者のみ所得税額−5万円〕・人的控除差は基礎5万+配偶者5万のみ）にフォールバック
 - `onPersonalCountChange()` が人数 → 金額欄への自動反映を担う。`estimateSimpleMode()` はかんたんモードの人数を詳細モードの人数欄にも同期する（精密計算を効かせるため）
 - 特定親族特別控除: 住民税側は `min(45万, 入力額)`。**調整控除の人的控除差には含めない**
 
@@ -195,11 +195,11 @@ Phase 1 で有効化された実装（令和 7 年分以後の税制・住民税
 - lastCalc には Phase 4 で sogoIncome / totalDeductionInc / mortgageCredit / stdDividend / stdCapGain / stdReShort / stdReLong を追加済み
 - 計算関数: `calcProgressiveTax()`（速算表）/ `marginalRate()` / `computeIncomeTaxProjection()`。速算表の控除額（97,500〜4,796,000）は税率テーブルと同様に変更禁止
 
-## v2.0 残り実装予定（Phase 6・承認済み 2026-08-02）
+## v2.0 以降の予定
 
 詳細は `docs/開発計画書_v2.0.md`。
 
-- Phase 6: 詳細仕様書（利用者向け使用方法の文書化を含む）・README v2.0 最終化
+- Phase 6（詳細仕様書・README 最終化・バージョン一本化）で v2.0 の計画スコープは完了
 - 政令市対応（市 8%/県 2%・按分 4/5・1/5）は v2.1 送り
 
 ## 解説の同期ルール（計算過程の可視化）
